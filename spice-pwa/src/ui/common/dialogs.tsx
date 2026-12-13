@@ -258,7 +258,7 @@ export function DropdownMenuItem({ label, icon, onClick, color, disabled = false
 }
 
 /** A clickable row inside a dialog (radio or checkbox options). */
-function OptionRow({ onClick, children, pad = 4 }: { onClick: () => void; children: ComponentChildren; pad?: number }) {
+export function OptionRow({ onClick, children, pad = 4 }: { onClick: () => void; children: ComponentChildren; pad?: number }) {
   return (
     <div class="rp" onClick={onClick} style={{ display: 'flex', alignItems: 'center', padding: `${pad}px 0`, cursor: 'pointer' }}>{children}</div>
   )

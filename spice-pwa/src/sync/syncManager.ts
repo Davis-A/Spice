@@ -1,5 +1,6 @@
 // Port of SyncManager.kt. Android's 15-minute WorkManager job becomes: sync on start, when the page becomes
 // visible again (SpiceApp calls onForeground), when the browser comes back online, and every 15 minutes while open.
+import { displayName, listRefOf } from '../data/entities'
 import type { SpiceApp } from '../app'
 import type { SpiceDatabase } from '../data/database'
 import type { Hlc } from '../data/hlc'
@@ -50,6 +51,12 @@ export class Mutex {
  * When to sync (SYNC.md, "Client"): soon after a local change (after the undo window), when the server pushes
  * a change while the app is open, when it comes back to the foreground, and every 15 minutes while open.
  */
+/** "Family (Bob) is no longer shared with you", or "A and B are …". */
+export function noLongerShared(names: readonly string[]): string {
+  const who = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `${who} ${names.length <= 1 ? 'is' : 'are'} no longer shared with you`
+}
+
 export class SyncManager {
   static readonly LOCAL_DELAY_MS = 5_000
   static readonly PERIOD_MS = 15 * 60_000
@@ -61,6 +68,9 @@ export class SyncManager {
 
   /** An invite waiting for the user to confirm (from a scanned QR code, an opened link or typed details). */
   readonly pendingInvite = new State<Invite | null>(null)
+
+  /** Things to tell the person about after a sync (e.g. a list no longer shared with them). */
+  readonly notices = new State<{ message: string } | null>(null)
 
   private readonly mutex = new Mutex()
   private engine: [SyncConfig, SyncEngine] | null = null
@@ -137,6 +147,11 @@ export class SyncManager {
       this._status.update((s) => ({ ...s, running: true }))
       try {
         const r = await eng.sync()
+        if (r.lost.length) {
+          // Lists no longer shared with you leave your combined lists, and you hear about it.
+          await this.app.repo.dropFromCombined(r.lost.map(listRefOf))
+          this.notices.set({ message: noLongerShared(r.lost.map(displayName)) })
+        }
         this._status.update((s) => ({
           ...s, running: false, lastSyncAt: Date.now(), error: null, username: r.session.username,
           sharedBy: r.session.accounts.filter((a) => !a.isPersonal).map((a) => a.name), problems: r.problems,

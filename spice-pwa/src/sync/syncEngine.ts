@@ -1,6 +1,6 @@
 // Port of SyncEngine.kt.
 import type { Daos, SpiceDatabase } from '../data/database'
-import type { Item } from '../data/entities'
+import type { Item, ShoppingList } from '../data/entities'
 import { Hlc, Ids } from '../data/hlc'
 import { Adapters, withDeleted, type AnyAdapter } from './adapters'
 import { arr, obj, str, strings, type Account, type Call, type JmapClient, type JsonObject, type Reply, type Session } from './jmap'
@@ -12,6 +12,8 @@ export interface Report {
   readonly pushed: number
   readonly problems: readonly string[]
   readonly session: Session
+  /** Lists shared with you that this sync removed (their owner stopped sharing them, or deleted them). */
+  readonly lost: readonly ShoppingList[]
 }
 
 type Kind = 'CREATE' | 'UPDATE' | 'DESTROY'
@@ -43,11 +45,13 @@ export class SyncEngine {
   private primary = ''
   private accounts = new Map<string, Account>()
   private problems: string[] = []
+  private lost: ShoppingList[] = []
 
   constructor(private readonly db: SpiceDatabase, private readonly client: JmapClient, private readonly hlc: Hlc) {}
 
   async sync(): Promise<Report> {
     this.problems = []
+    this.lost = []
     const s = await this.client.session(true)
     this.primary = s.primary
     this.accounts = new Map(s.accounts.map((a) => [a.id, a]))
@@ -57,7 +61,7 @@ export class SyncEngine {
     for (const acct of s.accounts) pulled += await this.pull(acct)
     const pushed = await this.push()
     if (pushed > 0) for (const acct of s.accounts) pulled += await this.pull(acct)
-    return { pulled, pushed, problems: [...this.problems], session: s }
+    return { pulled, pushed, problems: [...this.problems], session: s, lost: [...this.lost] }
   }
 
   private shared(accountId: string): Account | null {
@@ -73,6 +77,7 @@ export class SyncEngine {
       for (const l of await t.lists.shared()) {
         const acct = l.accountId
         if (acct == null || this.accounts.has(acct)) continue
+        if (!l.deleted) this.lost.push(l)
         for (const id of await t.items.idsInListIncludingDeleted(l.id)) {
           await t.changeLog.clear('item', id)
           await t.sync.deleteRow('item', id)
@@ -211,6 +216,10 @@ export class SyncEngine {
   private async applyDestroyed(t: Daos, a: AnyAdapter, id: string) {
     const existing = await a.get(t, id)
     if (existing == null) { await t.sync.deleteRow(a.entity, id); return }
+    if (a.entity === 'list') {
+      const l = existing as unknown as ShoppingList
+      if (l.accountId != null && !l.deleted) this.lost.push(l)
+    }
     // Someone deleted it while you were putting it in the cart: what happened in the shop wins.
     if (a.entity === 'item') {
       const item = existing as unknown as Item

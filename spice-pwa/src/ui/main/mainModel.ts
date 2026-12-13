@@ -1,10 +1,10 @@
 // The main screen's state and actions: a port of ui/main/MainViewModel.kt.
 import type { SpiceApp } from '../../app'
 import type { BundleRow, CatalogView, ItemView, UndoToken } from '../../data/repository'
-import type { Bundle, ItemState, ShoppingList } from '../../data/entities'
-import { Units } from '../../data/entities'
+import type { Bundle, CombinedList, ItemState, ShoppingList } from '../../data/entities'
+import { Units, decodeRefs, listRefOf, sameRef } from '../../data/entities'
 import { nameKey } from '../../data/hlc'
-import { ALL_LISTS, type Settings, type SortMethod } from '../../data/settings'
+import { ALL_LISTS, COMBINED_PREFIX, type Settings, type SortMethod } from '../../data/settings'
 import { State, type Observable } from '../../data/observable'
 import { SweepScheduler } from '../../work/sweep'
 import { sectioned } from '../common/sections'
@@ -36,14 +36,25 @@ function combine<T>(sources: Observable<unknown>[], f: () => T): State<T> {
   return s
 }
 
+interface View {
+  readonly list: ShoppingList | null
+  readonly listIds: readonly string[] | null
+  readonly title: string | null
+}
+
 export class MainModel {
   readonly repo
   readonly settingsStore
   readonly settings: Observable<Settings>
   readonly lists: Observable<ShoppingList[]>
-  /** Showing every list together (All lists) rather than one. */
-  readonly allView: State<boolean>
-  /** The list being shown; null in the All lists view. */
+  readonly combinedLists: Observable<CombinedList[]>
+  /** What's on screen: one list, or several (All lists, or a combined list). */
+  private readonly view: State<View>
+  /** Showing several lists together (All lists or a combined list) rather than one. */
+  readonly multiView: State<boolean>
+  /** "All lists" or the combined list's name; null for a single list. */
+  readonly viewTitle: State<string | null>
+  /** The list being shown; null when showing several. */
   readonly currentList: State<ShoppingList | null>
   readonly listsById: State<Map<string, ShoppingList>>
   readonly items = new State<ItemView[]>([])
@@ -67,33 +78,59 @@ export class MainModel {
     // Keep the queries live for the app's lifetime (the Android ViewModel uses SharingStarted.Eagerly).
     this.catalog.subscribe(() => {})
     this.bundles.subscribe(() => {})
-    this.allView = combine([this.settings], () => this.settings.get().currentListId === ALL_LISTS)
-    this.currentList = combine<ShoppingList | null>([this.lists, this.settings], () => {
+    this.combinedLists = this.repo.observeCombinedLists()
+    this.view = combine<View>([this.lists, this.combinedLists, this.settings], () => {
       const ls = this.lists.get()
       const id = this.settings.get().currentListId
-      if (id === ALL_LISTS) return null
-      return ls.find((l) => l.id === id) ?? ls[0] ?? null
+      if (id === ALL_LISTS) return { list: null, listIds: ls.map((l) => l.id), title: 'All lists' }
+      if (id != null && id.startsWith(COMBINED_PREFIX)) {
+        const c = this.combinedLists.get().find((x) => x.id === id.slice(COMBINED_PREFIX.length))
+        if (c) return { list: null, listIds: [...this.membersOf(c, ls)], title: c.name }
+        // A combined list deleted (perhaps on another device): back to the first list.
+      }
+      return { list: ls.find((l) => l.id === id) ?? ls[0] ?? null, listIds: null, title: null }
     })
+    this.multiView = combine([this.view], () => this.view.get().listIds != null)
+    this.viewTitle = combine<string | null>([this.view], () => this.view.get().title)
+    this.currentList = combine<ShoppingList | null>([this.view], () => this.view.get().list)
     this.listsById = combine([this.lists], () => new Map(this.lists.get().map((l) => [l.id, l])))
-    const watch = () => this.watchItems(this.allView.get() ? ALL_LISTS : this.currentList.get()?.id ?? null)
-    this.currentList.subscribe(watch)
-    this.allView.subscribe(watch)
+    this.view.subscribe((v) => this.watchItems(v))
+    this.watchItems(this.view.get())
+    // e.g. "Family (Bob) is no longer shared with you", from sync.
+    app.sync.notices.subscribe((n) => { if (n) this.toast({ message: n.message }) })
     const counts = this.repo.observeBuyCounts()
     this.buyCounts = combine([counts], () => new Map(counts.get().map((c) => [c.listId, c.n])))
     this.syncOn = combine([app.settings.syncConfig], () => app.settings.syncConfig.get() != null)
   }
 
-  private watchItems(id: string | null) {
-    if (id === this.itemsFor) return
-    this.itemsFor = id
+  private watchItems(v: View) {
+    const key = v.listIds ? 'multi:' + [...v.listIds].sort().join(',') : v.list?.id ?? null
+    if (key === this.itemsFor) return
+    this.itemsFor = key
     this.itemsOff?.()
     this.itemsOff = null
-    if (id == null) {
+    if (v.listIds) {
+      const ids = new Set(v.listIds)
+      this.itemsOff = this.repo.observeAllListItems().subscribe((its) => this.items.set(its.filter((i) => ids.has(i.item.listId))))
+    } else if (v.list) {
+      this.itemsOff = this.repo.observeListItems(v.list.id).subscribe((its) => this.items.set(its))
+    } else {
       this.items.set([])
-      return
     }
-    const q = id === ALL_LISTS ? this.repo.observeAllListItems() : this.repo.observeListItems(id)
-    this.itemsOff = q.subscribe((v) => this.items.set(v))
+  }
+
+  /** Lists that adding here can go to: the writable lists in what's shown. */
+  addableLists(): ShoppingList[] {
+    const v = this.view.get()
+    if (!v.listIds) return this.writableLists().filter((l) => l.id === v.list?.id)
+    const ids = new Set(v.listIds)
+    return this.writableLists().filter((l) => ids.has(l.id))
+  }
+
+  /** Ids of a combined list's members on this device (members no longer here are left out). */
+  membersOf(c: CombinedList, ls: readonly ShoppingList[] = this.lists.get()): Set<string> {
+    const refs = decodeRefs(c.lists)
+    return new Set(ls.filter((l) => refs.some((r) => sameRef(r, listRefOf(l)))).map((l) => l.id))
   }
 
   /** False for an item on a list someone shared with you read-only. */
@@ -260,11 +297,11 @@ export class MainModel {
 
   shareText(): string {
     const l = this.currentList.get()
-    if (!l && !this.allView.get()) return ''
+    if (!l && !this.multiView.get()) return ''
     const s = this.settings.get()
     const buy = this.items.get().filter((i) => i.item.state === 'BUY')
     const rows = sectioned(buy.map((i) => ({ value: i, key: i.item.id, name: i.item.name, category: i.category, sortKey: i.item.sortKey, time: i.item.addedAt })), s.sort)
-    let sb = `${l?.name ?? 'All lists'}\n\n`
+    let sb = `${l?.name ?? this.viewTitle.get() ?? 'All lists'}\n\n`
     for (const r of rows) {
       if (r.kind === 'header') {
         if (s.sort === 'CATEGORY') sb += `\n${r.title}\n`
@@ -300,7 +337,7 @@ export class MainModel {
   moveSelected(state: ItemState, toListId: string | null = null) {
     void (async () => {
       // In All lists, a state change leaves each item on its own list.
-      if (toListId == null && this.allView.get()) await this.repo.moveItemsInPlace([...this.selection.get()], state)
+      if (toListId == null && this.multiView.get()) await this.repo.moveItemsInPlace([...this.selection.get()], state)
       else {
         const target = toListId ?? this.listId
         if (!target) return

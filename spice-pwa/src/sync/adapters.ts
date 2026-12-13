@@ -5,7 +5,8 @@
 // inside its own transaction.
 import type { Daos } from '../data/database'
 import {
-  Units, type Barcode, type Bundle, type BundleItem, type CatalogItem, type Category, type Item, type ItemState,
+  Units, decodeRefs, encodeRefs, type Barcode, type Bundle, type BundleItem, type CatalogItem, type Category,
+  type CombinedList, type Item, type ItemState,
   type ShoppingList,
 } from '../data/entities'
 import { Ids, nameKey } from '../data/hlc'
@@ -194,6 +195,22 @@ export class Adapters {
     },
   })
 
+  readonly combinedLists: Adapter<CombinedList> = base<CombinedList>({
+    entity: 'combined', type: 'CombinedList', shareable: false,
+    get: (d, id) => d.combined.get(id),
+    upsert: (d, row) => d.combined.upsert(row),
+    ownIds: (d) => d.combined.allIds(),
+    toJson: async (_d, row) => ({ name: row.name, sortKey: row.sortKey, lists: decodeRefs(row.lists), createdAt: date(row.createdAt) }),
+    fromJson: async (_d, localId, _shared, j, existing, stamp) => {
+      const name = str(j, 'name') ?? existing?.name ?? '?'
+      const lists = 'lists' in j ? encodeRefs(decodeRefs(JSON.stringify(j.lists))) : existing?.lists ?? '[]'
+      return {
+        id: localId, name, nameKey: nameKey(name), sortKey: str(j, 'sortKey') ?? 'a0', lists, createdAt: ms(j, 'createdAt') ?? 0,
+        updatedAt: existing?.updatedAt ?? stamp, deleted: false,
+      }
+    },
+  })
+
   readonly bundleItems: Adapter<BundleItem> = base<BundleItem>({
     entity: 'bundleItem', type: 'BundleItem', shareable: false,
     get: (d, id) => d.bundles.getItem(id),
@@ -216,7 +233,7 @@ export class Adapters {
 
   /** Dependency order: parents before children for creates. */
   readonly all: readonly AnyAdapter[] = [
-    this.lists, this.categories, this.catalog, this.barcodes, this.bundles, this.bundleItems, this.items,
+    this.lists, this.categories, this.catalog, this.barcodes, this.bundles, this.bundleItems, this.combinedLists, this.items,
   ] as unknown as AnyAdapter[]
   readonly byEntity: ReadonlyMap<string, AnyAdapter> = new Map(this.all.map((a) => [a.entity, a]))
 }

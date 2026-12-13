@@ -1,7 +1,7 @@
 // Port of RepositoryTest.kt (an instrumented Room test on Android), plus a few more for the IndexedDB layer.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { SpiceDatabase } from '../src/data/database'
-import type { ItemState } from '../src/data/entities'
+import { SELF, decodeRefs, listRefOf, type ItemState } from '../src/data/entities'
 import { Hlc, nameKey } from '../src/data/hlc'
 import { Repository } from '../src/data/repository'
 import { Seed } from '../src/data/seed'
@@ -303,9 +303,30 @@ describe('Repository', () => {
 
   /** A list someone shared read-only, as sync would store it. */
   const sharedReadOnlyList = async () => {
-    await db.lists().upsert({ id: 'shared-ro', name: 'Family', nameKey: 'family', sortKey: 'b', sideActivityAt: null, createdAt: now, updatedAt: '', deleted: false, accountId: 'uBob', remoteId: 'l1', ownerName: 'Bob', canWrite: false })
+    await db.lists().upsert({ id: 'shared-ro', name: 'Family', nameKey: 'family', sortKey: 'a1', sideActivityAt: null, createdAt: now, updatedAt: '', deleted: false, accountId: 'uBob', remoteId: 'l1', ownerName: 'Bob', canWrite: false })
     return 'shared-ro'
   }
+
+  it('combined lists keep their lists by server reference', async () => {
+    const ro = await sharedReadOnlyList()
+    const mine = await repo.createList('Hardware')
+    const refs = [{ accountId: SELF, listId: list }, { accountId: 'uBob', listId: 'l1' }]
+    const id = await repo.createCombinedList('Family groceries', refs)
+    const all = async () => first(repo.observeCombinedLists())
+    expect((await all()).map((c) => c.id)).toEqual([id])
+    expect(decodeRefs((await all())[0].lists)).toEqual(refs)
+    expect(listRefOf((await db.lists().get(ro))!)).toEqual({ accountId: 'uBob', listId: 'l1' })
+    expect(await repo.combinedNameTaken('family GROCERIES')).toBe(true)
+    await repo.updateCombinedList(id, 'Weekend', [...refs, { accountId: SELF, listId: mine }])
+    expect(decodeRefs((await all())[0].lists).length).toBe(3)
+    // A deleted list, and one no longer shared, come out of it.
+    await repo.deleteList(mine, null)
+    expect(decodeRefs((await all())[0].lists)).toEqual(refs)
+    await repo.dropFromCombined([{ accountId: 'uBob', listId: 'l1' }])
+    expect(decodeRefs((await all())[0].lists)).toEqual([{ accountId: SELF, listId: list }])
+    await repo.deleteCombinedList(id)
+    expect(await all()).toEqual([])
+  })
 
   it('the All lists view shows every live list', async () => {
     const other = await repo.createList('Hardware')
@@ -336,5 +357,29 @@ describe('Repository', () => {
     await repo.sweep(hour, true)
     const it = (await db.items().get('i1'))!
     expect([it.state, it.deleted]).toEqual(['CART', false])
+  })
+})
+
+describe('database upgrades', () => {
+  it('a version 1 database keeps its data and gains combined lists', async () => {
+    const { IDBFactory } = await import('fake-indexeddb')
+    const { openDB } = await import('idb')
+    const { SpiceDatabase } = await import('../src/data/database')
+    const factory = new IDBFactory()
+    const g = globalThis as { indexedDB?: IDBFactory }
+    const saved = g.indexedDB
+    g.indexedDB = factory
+    try {
+      // The first release's schema (just what this test needs of it).
+      const v1 = await openDB('old', 1, { upgrade: (d) => { d.createObjectStore('lists', { keyPath: 'id' }) } })
+      await v1.put('lists', { id: 'l1', name: 'Groceries' })
+      v1.close()
+    } finally {
+      g.indexedDB = saved
+    }
+    const db = await SpiceDatabase.open('old', factory)
+    expect((await db.idb.get('lists', 'l1'))?.name).toBe('Groceries')
+    expect(await db.combined().all()).toEqual([])
+    db.close()
   })
 })

@@ -24,7 +24,12 @@ pub enum Kind {
     Date,
     DateOrNull,
     Enum(&'static [&'static str]),
+    /// A list of lists by where the server keeps them: `[{"accountId": …, "listId": …}]`, at most
+    /// [`MAX_LIST_REFS`] (a combined list's members, in your own account or shared with you).
+    ListRefs,
 }
+
+pub const MAX_LIST_REFS: usize = 200;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Default {
@@ -33,6 +38,7 @@ pub enum Default {
     Str(&'static str),
     Int(i64),
     Now,
+    EmptyArray,
 }
 
 #[derive(Debug)]
@@ -159,7 +165,22 @@ pub static BUNDLE_ITEM: TypeDef = TypeDef {
     ],
 };
 
-pub static ALL: &[&TypeDef] = &[&SHOPPING_LIST, &LIST_ITEM, &CATEGORY, &CATALOG_ITEM, &BARCODE, &BUNDLE, &BUNDLE_ITEM];
+/// A combined list: a named view of several lists, yours and shared with you. Private to its owner, like bundles;
+/// it only refers to lists, it doesn't share or contain them.
+pub static COMBINED_LIST: TypeDef = TypeDef {
+    name: "CombinedList",
+    capability: LIBRARY,
+    parent: None,
+    props: &[
+        p("name", Kind::Str, Default::Required),
+        p("sortKey", Kind::Str, Default::Str("a0")),
+        p("lists", Kind::ListRefs, Default::EmptyArray),
+        p("createdAt", Kind::Date, Default::Now),
+    ],
+};
+
+pub static ALL: &[&TypeDef] =
+    &[&SHOPPING_LIST, &LIST_ITEM, &CATEGORY, &CATALOG_ITEM, &BARCODE, &BUNDLE, &BUNDLE_ITEM, &COMBINED_LIST];
 
 pub fn by_name(name: &str) -> Option<&'static TypeDef> {
     ALL.iter().copied().find(|t| t.name == name)
@@ -172,6 +193,7 @@ pub fn default_value(d: Default, now: &str) -> Option<Value> {
         Default::Str(s) => Some(Value::String(s.into())),
         Default::Int(i) => Some(Value::from(i)),
         Default::Now => Some(Value::String(now.into())),
+        Default::EmptyArray => Some(Value::Array(Vec::new())),
     }
 }
 
@@ -199,6 +221,16 @@ pub fn valid(kind: Kind, v: &Value) -> bool {
         (Kind::DateOrNull, Value::Null) => true,
         (Kind::DateOrNull, Value::String(s)) => util::is_utc_date(s),
         (Kind::Enum(options), Value::String(s)) => options.contains(&s.as_str()),
+        (Kind::ListRefs, Value::Array(refs)) => {
+            refs.len() <= MAX_LIST_REFS
+                && refs.iter().all(|r| {
+                    r.as_object().is_some_and(|o| {
+                        o.len() == 2
+                            && o.get("accountId").and_then(Value::as_str).is_some_and(util::is_jmap_id)
+                            && o.get("listId").and_then(Value::as_str).is_some_and(util::is_jmap_id)
+                    })
+                })
+        }
         _ => false,
     }
 }

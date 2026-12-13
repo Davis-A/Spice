@@ -106,8 +106,29 @@ class RepositoryTest {
     /** A list someone shared read-only, as sync would store it. */
     private suspend fun sharedReadOnlyList(): String {
         val id = "shared-ro"
-        db.lists().upsert(ShoppingList(id, "Family", "family", "b", null, now, "", accountId = "uBob", remoteId = "l1", ownerName = "Bob", canWrite = false))
+        db.lists().upsert(ShoppingList(id, "Family", "family", "a1", null, now, "", accountId = "uBob", remoteId = "l1", ownerName = "Bob", canWrite = false))
         return id
+    }
+
+    @Test fun combinedListsKeepTheirListsByServerReference() = runBlocking {
+        val ro = sharedReadOnlyList()
+        val mine = repo.createList("Hardware")
+        val refs = listOf(ListRef(ListRef.SELF, list), ListRef("uBob", "l1"))
+        val id = repo.createCombinedList("Family groceries", refs)
+        val c = repo.observeCombinedLists().first().single()
+        assertEquals(id, c.id)
+        assertEquals(refs, c.refs)
+        assertEquals(ListRef("uBob", "l1"), ListRef.of(db.lists().get(ro)!!))
+        assertTrue(repo.combinedNameTaken("family GROCERIES"))
+        repo.updateCombinedList(id, "Weekend", refs + ListRef(ListRef.SELF, mine))
+        assertEquals(3, repo.observeCombinedLists().first().single().refs.size)
+        // A deleted list, and one no longer shared, come out of it.
+        repo.deleteList(mine, null)
+        assertEquals(refs, repo.observeCombinedLists().first().single().refs)
+        repo.dropFromCombined(listOf(ListRef("uBob", "l1")))
+        assertEquals(listOf(ListRef(ListRef.SELF, list)), repo.observeCombinedLists().first().single().refs)
+        repo.deleteCombinedList(id)
+        assertTrue(repo.observeCombinedLists().first().isEmpty())
     }
 
     @Test fun allListsViewShowsEveryLiveList() = runBlocking {

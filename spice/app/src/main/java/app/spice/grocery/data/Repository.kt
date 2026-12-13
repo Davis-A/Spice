@@ -35,6 +35,7 @@ class Repository(
     private val barcodes = db.barcodes()
     private val items = db.items()
     private val bundles = db.bundles()
+    private val combined = db.combinedLists()
     private val changeLog = db.changeLog()
 
     fun now() = clock()
@@ -77,6 +78,10 @@ class Repository(
     private suspend fun put(b: Bundle) {
         val h = hlc.now(); val n = b.copy(updatedAt = h)
         log("bundle", b.id, bundles.get(b.id), n, h); bundles.upsert(n)
+    }
+    private suspend fun put(c: CombinedList) {
+        val h = hlc.now(); val n = c.copy(updatedAt = h)
+        log("combined", c.id, combined.get(c.id), n, h); combined.upsert(n)
     }
     private suspend fun put(b: BundleItem) {
         val h = hlc.now(); val n = b.copy(updatedAt = h)
@@ -356,6 +361,45 @@ class Repository(
             put(if (moveTo != null) it.copy(listId = moveTo) else it.copy(deleted = true))
         }
         put(l.copy(deleted = true))
+        dropFromCombinedIn(listOf(ListRef.of(l)))
+    }
+
+    // ---------------------------------------------------------------- combined lists
+
+    fun observeCombinedLists(): Flow<List<CombinedList>> = combined.observe()
+
+    suspend fun combinedNameTaken(name: String, exceptId: String? = null) =
+        combined.all().any { it.nameKey == nameKey(name) && it.id != exceptId }
+
+    /** A new combined list of [refs], last in the order. Returns its id. */
+    suspend fun createCombinedList(name: String, refs: List<ListRef>): String = tx {
+        val now = clock()
+        val last = combined.all().maxOfOrNull { it.sortKey }
+        val c = CombinedList(Ids.newId(now), normalizeName(name), nameKey(name), FractionalIndex.between(last, null),
+            ListRef.encode(refs), now, "")
+        put(c); c.id
+    }
+
+    suspend fun updateCombinedList(id: String, name: String, refs: List<ListRef>) = tx {
+        combined.get(id)?.let { put(it.copy(name = normalizeName(name), nameKey = nameKey(name), lists = ListRef.encode(refs))) }
+    }
+
+    suspend fun deleteCombinedList(id: String) = tx { combined.get(id)?.let { put(it.copy(deleted = true)) } }
+
+    suspend fun reorderCombinedList(id: String, beforeKey: String?, afterKey: String?) = tx {
+        combined.get(id)?.let { put(it.copy(sortKey = FractionalIndex.between(beforeKey, afterKey))) }
+    }
+
+    /** Lists that have gone (deleted, or no longer shared with you) come out of every combined list. */
+    suspend fun dropFromCombined(gone: Collection<ListRef>) = tx { dropFromCombinedIn(gone) }
+
+    private suspend fun dropFromCombinedIn(gone: Collection<ListRef>) {
+        if (gone.isEmpty()) return
+        for (c in combined.all()) {
+            val refs = c.refs
+            val kept = refs.filter { it !in gone }
+            if (kept.size != refs.size) put(c.copy(lists = ListRef.encode(kept)))
+        }
     }
 
     suspend fun reorderList(id: String, beforeKey: String?, afterKey: String?) = tx {

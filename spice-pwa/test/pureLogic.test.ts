@@ -171,3 +171,11 @@ describe('Seed', () => {
       .toEqual(kotlin.get('ITEM'))
   })
 })
+
+describe('noLongerShared', () => {
+  it('names one list or several', async () => {
+    const { noLongerShared } = await import('../src/sync/syncManager')
+    expect(noLongerShared(['Family (Bob)'])).toBe('Family (Bob) is no longer shared with you')
+    expect(noLongerShared(['A (Bob)', 'B (Bob)', 'C (Sue)'])).toBe('A (Bob), B (Bob) and C (Sue) are no longer shared with you')
+  })
+})

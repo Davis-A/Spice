@@ -99,6 +99,7 @@ fn quota(type_name: &str) -> i64 {
         "ShoppingList" => 200,
         "Category" => 500,
         "Bundle" => 1_000,
+        "CombinedList" => 200,
         _ => 20_000,
     }
 }

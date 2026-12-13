@@ -12,6 +12,9 @@ A shopping list app for Android, with an optional self-hosted sync server for yo
   code, and share individual lists, read-only or read-write. It speaks JMAP (RFC 8620).
 * **All lists at once.** Pick "All lists" to see every list, yours and those shared with you, in one view.
   Items you can't change (on a list shared with you read-only) show a padlock.
+* **Combined lists.** Make your own mix under Lists → New combined list, say your groceries and the family
+  list someone shares with you, and pick it from the list menu like any other list. They sync between your
+  devices. If a list stops being shared with you, you're told and it leaves your combined lists.
 * Light, dark and OLED-black themes.
 
 ## Layout

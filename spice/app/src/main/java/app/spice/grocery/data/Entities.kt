@@ -91,6 +91,56 @@ data class Item(
     val deleted: Boolean = false,
 )
 
+/**
+ * One list in a combined list, by where the server keeps it: [accountId] is the owner's account, or [SELF] for
+ * your own (the same on every device of yours, signed in or not), and [listId] the list's id there.
+ */
+data class ListRef(val accountId: String, val listId: String) {
+    companion object {
+        const val SELF = "self"
+
+        /** The reference for a list on this phone. */
+        fun of(l: ShoppingList) = if (l.accountId != null) ListRef(l.accountId, l.remoteId ?: l.id) else ListRef(SELF, l.id)
+
+        fun encode(refs: List<ListRef>): String =
+            kotlinx.serialization.json.buildJsonArray {
+                refs.forEach { r ->
+                    add(kotlinx.serialization.json.buildJsonObject {
+                        put("accountId", kotlinx.serialization.json.JsonPrimitive(r.accountId))
+                        put("listId", kotlinx.serialization.json.JsonPrimitive(r.listId))
+                    })
+                }
+            }.toString()
+
+        fun decode(s: String): List<ListRef> = runCatching {
+            kotlinx.serialization.json.Json.parseToJsonElement(s).let { it as kotlinx.serialization.json.JsonArray }.mapNotNull { e ->
+                val o = e as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                val a = (o["accountId"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
+                val l = (o["listId"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
+                ListRef(a, l)
+            }
+        }.getOrDefault(emptyList())
+    }
+}
+
+/**
+ * A combined list: your own named view of several lists, yours and shared with you. It only refers to the lists
+ * ([lists] is [ListRef.encode]d); it doesn't share them or hold items. Synced, and private to you, like bundles.
+ */
+@Entity(tableName = "combined_lists")
+data class CombinedList(
+    @PrimaryKey val id: String,
+    val name: String,
+    val nameKey: String,
+    val sortKey: String,
+    val lists: String = "[]",
+    val createdAt: Long,
+    val updatedAt: String,
+    val deleted: Boolean = false,
+) {
+    val refs: List<ListRef> get() = ListRef.decode(lists)
+}
+
 @Entity(tableName = "bundles", indices = [Index("nameKey")])
 data class Bundle(
     @PrimaryKey val id: String,

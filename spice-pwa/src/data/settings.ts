@@ -63,6 +63,9 @@ export const defaultSettings: Settings = {
 /** `Settings.currentListId` for the All lists view: every list, yours and shared with you, together. */
 export const ALL_LISTS = 'all'
 
+/** Settings.currentListId for a combined list: this prefix, then its id. */
+export const COMBINED_PREFIX = 'combined:'
+
 export interface SyncConfig {
   readonly url: string
   readonly token: string

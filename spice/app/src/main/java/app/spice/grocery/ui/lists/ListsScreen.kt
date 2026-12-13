@@ -37,7 +37,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import app.spice.grocery.SpiceApp
+import app.spice.grocery.data.CombinedList
+import app.spice.grocery.data.ListRef
 import app.spice.grocery.data.Settings
+import app.spice.grocery.ui.common.SectionHeader
+import app.spice.grocery.ui.theme.roboto
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import app.spice.grocery.data.ShoppingList
 import app.spice.grocery.ui.common.ColoredTopBar
 import app.spice.grocery.ui.common.ConfirmDialog
@@ -57,6 +68,10 @@ fun ListsRoute(nav: NavController, app: SpiceApp) {
     val scope = rememberCoroutineScope()
     val lists by repo.observeLists().collectAsState(initial = emptyList())
     val counts by repo.observeBuyCounts().collectAsState(initial = emptyList())
+    val combinedLists by repo.observeCombinedLists().collectAsState(initial = emptyList())
+    var creatingCombined by remember { mutableStateOf(false) }
+    var editingCombined by remember { mutableStateOf<CombinedList?>(null) }
+    var deletingCombined by remember { mutableStateOf<CombinedList?>(null) }
     val settings by app.settings.flow.collectAsState(initial = Settings())
     val snackbar = remember { SnackbarHostState() }
 
@@ -130,6 +145,30 @@ fun ListsRoute(nav: NavController, app: SpiceApp) {
                         )
                     }
                 }
+                // Combined lists: several lists shown together, chosen from the main screen's list menu.
+                item(key = "combined-header") { SectionHeader("Combined lists") }
+                items(combinedLists, key = { "combined:" + it.id }) { c ->
+                    val members = local.filter { ListRef.of(it) in c.refs.toSet() }
+                    ConfigRow(
+                        name = c.name,
+                        color = Brand.ListsDrawer,
+                        subtitle = members.joinToString(", ") { it.displayName }.ifEmpty { "No lists" },
+                        menu = listOf(
+                            RowMenuItem("Edit", Icons.Default.Edit) { editingCombined = c },
+                            RowMenuItem("Delete", Icons.Default.Delete) { deletingCombined = c },
+                        ),
+                    )
+                }
+                item(key = "combined-new") {
+                    Row(
+                        Modifier.fillMaxWidth().height(56.dp).background(Spice.colors.row).clickable { creatingCombined = true }
+                            .padding(start = 19.dp, end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("New combined list", style = roboto(Spice.sp(16f), FontWeight.Medium, Spice.colors.text0), modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.Add, null, tint = Spice.colors.text2)
+                    }
+                }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars)) { SpiceSnackbar(it) }
@@ -150,6 +189,26 @@ fun ListsRoute(nav: NavController, app: SpiceApp) {
         ) { name -> renaming = null; scope.launch { repo.renameList(l.id, name) } }
     }
     sharingList?.let { l -> ShareDialog(app, l) { sharingList = null } }
+    if (creatingCombined) {
+        CombinedListDialog(
+            "New combined list", lists, confirmLabel = "Create", nameTaken = { repo.combinedNameTaken(it) },
+            onDismiss = { creatingCombined = false },
+        ) { name, refs -> creatingCombined = false; scope.launch { repo.createCombinedList(name, refs) } }
+    }
+    editingCombined?.let { c ->
+        CombinedListDialog(
+            "Edit combined list", lists, c.name, c.refs.toSet(), confirmLabel = "Save",
+            nameTaken = { repo.combinedNameTaken(it, c.id) }, onDismiss = { editingCombined = null },
+        ) { name, refs -> editingCombined = null; scope.launch { repo.updateCombinedList(c.id, name, refs) } }
+    }
+    deletingCombined?.let { c ->
+        ConfirmDialog(
+            title = "Delete combined list?",
+            text = "Delete ${c.name}? Its lists and their items stay as they are.",
+            confirmLabel = "Delete", destructive = true,
+            onDismiss = { deletingCombined = null },
+        ) { deletingCombined = null; scope.launch { repo.deleteCombinedList(c.id) } }
+    }
     deleting?.let { l ->
         ConfirmDialog(
             title = "Delete list?",

@@ -128,6 +128,23 @@ interface ItemDao {
 data class ListCount(val listId: String, val n: Int)
 
 @Dao
+interface CombinedListDao {
+    @Query("SELECT * FROM combined_lists WHERE deleted = 0 ORDER BY sortKey, nameKey")
+    fun observe(): Flow<List<CombinedList>>
+
+    @Query("SELECT * FROM combined_lists WHERE deleted = 0 ORDER BY sortKey, nameKey")
+    suspend fun all(): List<CombinedList>
+
+    @Query("SELECT * FROM combined_lists WHERE id = :id")
+    suspend fun get(id: String): CombinedList?
+
+    @Query("SELECT id FROM combined_lists")
+    suspend fun allIds(): List<String>
+
+    @Upsert suspend fun upsert(c: CombinedList)
+}
+
+@Dao
 interface BundleDao {
     @Query("SELECT * FROM bundles WHERE deleted = 0 ORDER BY sortKey")
     fun observe(): Flow<List<Bundle>>

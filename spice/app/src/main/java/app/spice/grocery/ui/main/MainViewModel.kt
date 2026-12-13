@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.spice.grocery.SpiceApp
 import app.spice.grocery.data.ALL_LISTS
+import app.spice.grocery.data.COMBINED_PREFIX
+import app.spice.grocery.data.CombinedList
+import app.spice.grocery.data.ListRef
 import app.spice.grocery.data.BundleRow
 import app.spice.grocery.data.CatalogView
 import app.spice.grocery.data.ItemState
@@ -35,7 +38,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** A snackbar request; [undo] non-null shows UNDO. */
-data class Toast(val message: String, val undo: UndoToken? = null, val action: String? = null, val onAction: (() -> Unit)? = null)
+/** [long]: news worth more than the usual 2 seconds (e.g. a list no longer shared with you). */
+data class Toast(val message: String, val undo: UndoToken? = null, val action: String? = null, val onAction: (() -> Unit)? = null, val long: Boolean = false)
 
 /** A dropdown suggestion. */
 sealed interface Suggestion {
@@ -55,23 +59,40 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
     val settings: StateFlow<Settings> = settingsStore.flow.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val lists: StateFlow<List<ShoppingList>> = repo.observeLists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** Showing every list together (All lists) rather than one. */
-    val allView: StateFlow<Boolean> = settings.map { it.currentListId == ALL_LISTS }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val combinedLists: StateFlow<List<CombinedList>> = repo.observeCombinedLists()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** The list being shown; null in the All lists view. */
-    val currentList: StateFlow<ShoppingList?> = combine(lists, settings) { ls, s ->
-        if (s.currentListId == ALL_LISTS) null else ls.firstOrNull { it.id == s.currentListId } ?: ls.firstOrNull()
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** What's on screen: one list, or several (All lists, or a combined list: [listIds] and a [title]). */
+    data class View(val list: ShoppingList?, val listIds: Set<String>? = null, val title: String? = null)
 
-    val items: StateFlow<List<ItemView>> = combine(allView, currentList.map { it?.id }) { all, id -> if (all) ALL_LISTS else id }
-        .distinctUntilChanged().flatMapLatest { key ->
-            when (key) {
-                null -> flowOf(emptyList())
-                ALL_LISTS -> repo.observeAllListItems()
-                else -> repo.observeListItems(key)
-            }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val view: StateFlow<View> = combine(lists, combinedLists, settings) { ls, cs, s ->
+        val id = s.currentListId
+        when {
+            id == ALL_LISTS -> View(null, ls.map { it.id }.toSet(), "All lists")
+            id != null && id.startsWith(COMBINED_PREFIX) -> cs.firstOrNull { it.id == id.removePrefix(COMBINED_PREFIX) }
+                ?.let { c -> View(null, membersOf(c, ls), c.name) }
+                // A combined list deleted (perhaps on another device): back to the first list.
+                ?: View(ls.firstOrNull())
+            else -> View(ls.firstOrNull { it.id == id } ?: ls.firstOrNull())
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, View(null))
+
+    /** Showing several lists together (All lists or a combined list) rather than one. */
+    val multiView: StateFlow<Boolean> = view.map { it.listIds != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** "All lists" or the combined list's name; null for a single list. */
+    val viewTitle: StateFlow<String?> = view.map { it.title }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The list being shown; null when showing several. */
+    val currentList: StateFlow<ShoppingList?> = view.map { it.list }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val items: StateFlow<List<ItemView>> = view.map { it.listIds to it.list?.id }.distinctUntilChanged().flatMapLatest { (ids, id) ->
+        when {
+            ids != null -> repo.observeAllListItems().map { its -> its.filter { it.item.listId in ids } }
+            id != null -> repo.observeListItems(id)
+            else -> flowOf(emptyList())
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val listsById: StateFlow<Map<String, ShoppingList>> = lists.map { ls -> ls.associateBy { it.id } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
@@ -81,6 +102,18 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
 
     /** Lists items can be added to: yours, and those shared with you to edit. */
     fun writableLists(): List<ShoppingList> = lists.value.filter { it.canWrite }
+
+    /** Lists that adding here can go to: the writable lists in what's shown. */
+    fun addableLists(): List<ShoppingList> {
+        val ids = view.value.listIds ?: return writableLists().filter { it.id == listId }
+        return writableLists().filter { it.id in ids }
+    }
+
+    /** Ids of a combined list's members on this phone (members no longer here are left out). */
+    fun membersOf(c: CombinedList, ls: List<ShoppingList> = lists.value): Set<String> {
+        val refs = c.refs.toSet()
+        return ls.filter { ListRef.of(it) in refs }.map { it.id }.toSet()
+    }
 
     val buyCounts = repo.observeBuyCounts().map { l -> l.associate { it.listId to it.n } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
@@ -102,6 +135,11 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
     val selection = MutableStateFlow<Set<String>>(emptySet())
 
     fun toast(t: Toast) { _toasts.tryEmit(t) }
+
+    init {
+        // e.g. "Family is no longer shared with you", from sync.
+        viewModelScope.launch { app.sync.notices.collect { toast(Toast(it, long = true)) } }
+    }
 
     private val listId get() = currentList.value?.id
 
@@ -227,14 +265,14 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
     }
 
     fun shareText(): String {
-        val l = currentList.value ?: if (allView.value) null else return ""
+        val l = currentList.value ?: if (multiView.value) null else return ""
         val s = settings.value
         val buy = items.value.filter { it.item.state == ItemState.BUY }
         val rows = sectioned(
             buy.map { Sortable(it, it.item.id, it.item.name, it.category, it.item.sortKey, it.item.addedAt) },
             s.sort,
         )
-        val sb = StringBuilder("${l?.name ?: "All lists"}\n\n")
+        val sb = StringBuilder("${l?.name ?: viewTitle.value ?: "All lists"}\n\n")
         rows.forEach { r ->
             when (r) {
                 is Row.Header -> if (s.sort == SortMethod.CATEGORY) sb.append("\n${r.title}\n")
@@ -264,7 +302,7 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
 
     fun moveSelected(state: ItemState, toListId: String? = null) = viewModelScope.launch {
         // In All lists, a state change leaves each item on its own list.
-        if (toListId == null && allView.value) repo.moveItemsInPlace(selection.value, state)
+        if (toListId == null && multiView.value) repo.moveItemsInPlace(selection.value, state)
         else repo.moveItemsToList(selection.value, toListId ?: listId ?: return@launch, state)
         selection.value = emptySet()
         SweepScheduler.reschedule(app)

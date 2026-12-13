@@ -6,6 +6,7 @@ import app.spice.grocery.data.Hlc
 import app.spice.grocery.data.Ids
 import app.spice.grocery.data.Item
 import app.spice.grocery.data.ItemState
+import app.spice.grocery.data.ShoppingList
 import app.spice.grocery.data.SpiceDatabase
 import app.spice.grocery.data.SyncRow
 import app.spice.grocery.data.SyncState
@@ -29,14 +30,17 @@ class SyncEngine(private val db: SpiceDatabase, private val client: JmapClient, 
     private val listDao = db.lists()
     private val itemDao = db.items()
 
-    data class Report(val pulled: Int, val pushed: Int, val problems: List<String>, val session: Session)
+    /** [lost]: lists shared with you that this sync removed (their owner stopped sharing them, or deleted them). */
+    data class Report(val pulled: Int, val pushed: Int, val problems: List<String>, val session: Session, val lost: List<ShoppingList> = emptyList())
 
     private var primary = ""
     private var accounts: Map<String, Account> = emptyMap()
     private val problems = mutableListOf<String>()
+    private val lost = mutableListOf<ShoppingList>()
 
     suspend fun sync(): Report {
         problems.clear()
+        lost.clear()
         val s = client.session(refresh = true)
         primary = s.primary
         accounts = s.accounts.associateBy { it.id }
@@ -46,7 +50,7 @@ class SyncEngine(private val db: SpiceDatabase, private val client: JmapClient, 
         for (acct in s.accounts) pulled += pull(acct)
         val pushed = push()
         if (pushed > 0) for (acct in s.accounts) pulled += pull(acct)
-        return Report(pulled, pushed, problems.toList(), s)
+        return Report(pulled, pushed, problems.toList(), s, lost.toList())
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -61,6 +65,7 @@ class SyncEngine(private val db: SpiceDatabase, private val client: JmapClient, 
         for (l in listDao.shared()) {
             val acct = l.accountId ?: continue
             if (acct in accounts) continue
+            if (!l.deleted) lost += l
             for (id in itemDao.idsInListIncludingDeleted(l.id)) {
                 log.clear("item", id); sync.deleteRow("item", id)
             }
@@ -185,6 +190,7 @@ class SyncEngine(private val db: SpiceDatabase, private val client: JmapClient, 
     private suspend fun applyDestroyed(a: Adapter<Any>, id: String) {
         val existing = a.get(id)
         if (existing == null) { sync.deleteRow(a.entity, id); return }
+        if (existing is ShoppingList && existing.accountId != null && !existing.deleted) lost += existing
         // Someone deleted it while you were putting it in the cart: what happened in the shop wins.
         if (existing is Item && !existing.deleted && "state" in log.pendingFields("item", id) &&
             existing.state == ItemState.CART

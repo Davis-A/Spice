@@ -2,6 +2,8 @@ package app.spice.grocery.sync
 
 import app.spice.grocery.data.Barcode
 import app.spice.grocery.data.Bundle
+import app.spice.grocery.data.ListRef
+import app.spice.grocery.data.CombinedList
 import app.spice.grocery.data.BundleItem
 import app.spice.grocery.data.CatalogItem
 import app.spice.grocery.data.Category
@@ -12,6 +14,7 @@ import app.spice.grocery.data.ShoppingList
 import app.spice.grocery.data.SpiceDatabase
 import app.spice.grocery.data.Units
 import app.spice.grocery.data.nameKey
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -62,6 +65,7 @@ class Adapters(db: SpiceDatabase) {
     private val catalogDao = db.catalog()
     private val barcodeDao = db.barcodes()
     private val bundleDao = db.bundles()
+    private val combinedDao = db.combinedLists()
 
     val lists = object : Adapter<ShoppingList>("list", "ShoppingList", shareable = true) {
         override suspend fun get(id: String) = listDao.get(id)
@@ -213,6 +217,27 @@ class Adapters(db: SpiceDatabase) {
         }
     }
 
+    val combinedLists = object : Adapter<CombinedList>("combined", "CombinedList", shareable = false) {
+        override suspend fun get(id: String) = combinedDao.get(id)
+        override suspend fun upsert(row: CombinedList) = combinedDao.upsert(row)
+        override fun id(row: CombinedList) = row.id
+        override fun isDeleted(row: CombinedList) = row.deleted
+        override fun withDeleted(row: CombinedList, deleted: Boolean) = row.copy(deleted = deleted)
+        override suspend fun ownIds() = combinedDao.allIds()
+        override suspend fun toJson(row: CombinedList) = buildJsonObject {
+            put("name", JsonPrimitive(row.name))
+            put("sortKey", JsonPrimitive(row.sortKey))
+            put("lists", Json.parseToJsonElement(row.lists))
+            put("createdAt", row.createdAt.date())
+        }
+        override suspend fun fromJson(localId: String, shared: Account?, j: JsonObject, existing: CombinedList?, stamp: String): CombinedList {
+            val name = j.str("name") ?: existing?.name ?: "?"
+            val lists = j["lists"]?.let { ListRef.encode(ListRef.decode(it.toString())) } ?: existing?.lists ?: "[]"
+            return CombinedList(localId, name, nameKey(name), j.str("sortKey") ?: "a0", lists, j.ms("createdAt") ?: 0,
+                existing?.updatedAt ?: stamp)
+        }
+    }
+
     val bundleItems = object : Adapter<BundleItem>("bundleItem", "BundleItem", shareable = false) {
         override suspend fun get(id: String) = bundleDao.getItem(id)
         override suspend fun upsert(row: BundleItem) = bundleDao.upsertItem(row)
@@ -239,6 +264,6 @@ class Adapters(db: SpiceDatabase) {
     }
 
     /** Dependency order: parents before children for creates. */
-    val all: List<Adapter<*>> = listOf(lists, categories, catalog, barcodes, bundles, bundleItems, items)
+    val all: List<Adapter<*>> = listOf(lists, categories, catalog, barcodes, bundles, bundleItems, combinedLists, items)
     val byEntity: Map<String, Adapter<*>> = all.associateBy { it.entity }
 }

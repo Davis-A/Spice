@@ -86,6 +86,56 @@ export interface Item {
   readonly deleted: boolean
 }
 
+/**
+ * One list in a combined list, by where the server keeps it: `accountId` is the owner's account, or SELF for your
+ * own (the same on every device of yours, signed in or not), and `listId` the list's id there.
+ */
+export interface ListRef {
+  readonly accountId: string
+  readonly listId: string
+}
+
+export const SELF = 'self'
+
+/** The reference for a list on this device. */
+export function listRefOf(l: ShoppingList): ListRef {
+  return l.accountId != null ? { accountId: l.accountId, listId: l.remoteId ?? l.id } : { accountId: SELF, listId: l.id }
+}
+
+export function sameRef(a: ListRef, b: ListRef): boolean {
+  return a.accountId === b.accountId && a.listId === b.listId
+}
+
+export function encodeRefs(refs: readonly ListRef[]): string {
+  return JSON.stringify(refs.map((r) => ({ accountId: r.accountId, listId: r.listId })))
+}
+
+export function decodeRefs(s: string): ListRef[] {
+  try {
+    const v: unknown = JSON.parse(s)
+    if (!Array.isArray(v)) return []
+    return v.flatMap((e) => e && typeof e.accountId === 'string' && typeof e.listId === 'string'
+      ? [{ accountId: e.accountId as string, listId: e.listId as string }] : [])
+  } catch {
+    return []
+  }
+}
+
+/**
+ * A combined list: your own named view of several lists, yours and shared with you. It only refers to the lists
+ * (`lists` is encodeRefs'd); it doesn't share them or hold items. Synced, and private to you, like bundles.
+ */
+export interface CombinedList {
+  readonly id: string
+  readonly name: string
+  readonly nameKey: string
+  readonly sortKey: string
+  readonly lists: string
+  readonly createdAt: number
+  readonly updatedAt: string
+  readonly deleted: boolean
+}
+
 export interface Bundle {
   readonly id: string
   readonly name: string
@@ -152,6 +202,7 @@ export const FIELDS = {
   item: ['id', 'listId', 'state', 'name', 'nameKey', 'bundleName', 'notes', 'amount', 'unit', 'sortKey', 'addedAt',
     'stateChangedAt', 'createdAt', 'updatedAt', 'deleted'],
   bundle: ['id', 'name', 'nameKey', 'sortKey', 'createdAt', 'updatedAt', 'deleted'],
+  combined: ['id', 'name', 'nameKey', 'sortKey', 'lists', 'createdAt', 'updatedAt', 'deleted'],
   bundleItem: ['id', 'bundleId', 'name', 'nameKey', 'notes', 'amount', 'unit', 'sortKey', 'addedAt', 'createdAt',
     'updatedAt', 'deleted'],
 } as const satisfies Record<string, readonly string[]>

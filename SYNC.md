@@ -106,7 +106,7 @@ everything.
 | Capability | Types | Shared? |
 |---|---|---|
 | `urn:x-spice:jmap:lists` | `ShoppingList`, `ListItem` | yes, per list |
-| `urn:x-spice:jmap:library` | `Category`, `CatalogItem`, `Barcode`, `Bundle`, `BundleItem` | never |
+| `urn:x-spice:jmap:library` | `Category`, `CatalogItem`, `Barcode`, `Bundle`, `BundleItem`, `CombinedList` | never |
 
 Properties match the app's fields. Times are UTCDate with milliseconds. `ListItem.state` is one of
 `next`, `buy` or `cart`. Bought items are destroyed by the end-of-trip sweep, and the person's
@@ -114,6 +114,12 @@ Properties match the app's fields. Times are UTCDate with milliseconds. `ListIte
 [`spice-server/src/types.rs`](spice-server/src/types.rs). Nothing in list scope refers to library scope: an item links to
 the catalogue by name. Each person's own catalogue decides an item's category, so a shared list never depends
 on someone else's categories.
+
+A `CombinedList` is one person's named view of several lists. `lists` is an array of
+`{"accountId", "listId"}`, giving each list by where the server keeps it, at most 200 of them. Apps write
+`"self"` as the account for the person's own lists, so the reference is the same on every device, signed in or
+not. It refers to shared lists but never shares anything. When a list is deleted, or stops being shared with
+the person, the apps take it out of their combined lists (and say so, for a list no longer shared).
 
 `ShoppingList` also has the RFC 9670 sharing properties:
 

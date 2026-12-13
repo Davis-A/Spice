@@ -5,7 +5,8 @@
 // `…In(t, …)` form that takes the open transaction's DAOs, and the public method wraps it.
 import type { Daos, SpiceDatabase } from './database'
 import {
-  FIELDS, Units, sameRow, type Barcode, type Bundle, type BundleItem, type CatalogItem, type Category, type EntityName,
+  FIELDS, Units, decodeRefs, encodeRefs, listRefOf, sameRef, sameRow, type Barcode, type Bundle, type BundleItem,
+  type CatalogItem, type Category, type CombinedList, type EntityName, type ListRef,
   type Item, type ItemState, type ListCount, type ShoppingList,
 } from './entities'
 import { FractionalIndex, compareKeys } from './fractionalIndex'
@@ -86,6 +87,7 @@ export class Repository {
       case 'barcode': return t.barcodes.get(id)
       case 'item': return t.items.get(id)
       case 'bundle': return t.bundles.get(id)
+      case 'combined': return t.combined.get(id)
       case 'bundleItem': return t.bundles.getItem(id)
     }
   }
@@ -98,6 +100,7 @@ export class Repository {
       case 'barcode': return t.barcodes.upsert(row as Barcode)
       case 'item': return t.items.upsert(row as Item)
       case 'bundle': return t.bundles.upsert(row as Bundle)
+      case 'combined': return t.combined.upsert(row as CombinedList)
       case 'bundleItem': return t.bundles.upsertItem(row as BundleItem)
     }
   }
@@ -505,7 +508,61 @@ export class Repository {
         await this.put(t, 'item', moveTo != null ? { ...it, listId: moveTo } : { ...it, deleted: true })
       }
       await this.put(t, 'list', { ...l, deleted: true })
+      await this.dropFromCombinedIn(t, [listRefOf(l)])
     })
+  }
+
+  // ---------------------------------------------------------------- combined lists
+
+  observeCombinedLists(): Query<CombinedList[]> {
+    return this.query([], (t) => t.combined.all(), ['combined_lists'])
+  }
+
+  async combinedNameTaken(name: string, exceptId: string | null = null): Promise<boolean> {
+    return nameTaken(await this.db.combined().all(), name, exceptId)
+  }
+
+  /** A new combined list of `refs`, last in the order. Returns its id. */
+  async createCombinedList(name: string, refs: readonly ListRef[]): Promise<string> {
+    return this.tx(async (t) => {
+      const now = this.clock()
+      const all = await t.combined.all()
+      const last = all.length ? all[all.length - 1].sortKey : null
+      const c: CombinedList = {
+        id: Ids.newId(now), name: normalizeName(name), nameKey: nameKey(name), sortKey: FractionalIndex.between(last, null),
+        lists: encodeRefs(refs), createdAt: now, updatedAt: '', deleted: false,
+      }
+      await this.put(t, 'combined', c)
+      return c.id
+    })
+  }
+
+  async updateCombinedList(id: string, name: string, refs: readonly ListRef[]): Promise<void> {
+    await this.tx(async (t) => {
+      const c = await t.combined.get(id)
+      if (c) await this.put(t, 'combined', { ...c, name: normalizeName(name), nameKey: nameKey(name), lists: encodeRefs(refs) })
+    })
+  }
+
+  async deleteCombinedList(id: string): Promise<void> {
+    await this.tx(async (t) => {
+      const c = await t.combined.get(id)
+      if (c) await this.put(t, 'combined', { ...c, deleted: true })
+    })
+  }
+
+  /** Lists that have gone (deleted, or no longer shared with you) come out of every combined list. */
+  async dropFromCombined(gone: readonly ListRef[]): Promise<void> {
+    await this.tx((t) => this.dropFromCombinedIn(t, gone))
+  }
+
+  private async dropFromCombinedIn(t: Daos, gone: readonly ListRef[]) {
+    if (!gone.length) return
+    for (const c of await t.combined.all()) {
+      const refs = decodeRefs(c.lists)
+      const kept = refs.filter((r) => !gone.some((g) => sameRef(g, r)))
+      if (kept.length !== refs.length) await this.put(t, 'combined', { ...c, lists: encodeRefs(kept) })
+    }
   }
 
   async reorderList(id: string, beforeKey: string | null, afterKey: string | null): Promise<void> {

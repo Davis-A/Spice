@@ -1,23 +1,28 @@
 // "Lists" (ui/lists/ListsScreen.kt): purple rows, ⋮ Rename / Share… / Reorder / Delete, drag the icon to reorder.
 import { useMemo, useRef, useState } from 'preact/hooks'
 import type { SpiceApp } from '../../app'
-import type { ShoppingList } from '../../data/entities'
-import { displayName, isShared } from '../../data/entities'
+import type { CombinedList, ShoppingList } from '../../data/entities'
+import { decodeRefs, displayName, isShared, listRefOf, sameRef } from '../../data/entities'
 import type { Navigator } from '../nav'
 import { Brand, useTheme } from '../theme'
-import { IconButton, TopBar } from '../common/components'
+import { Icon, IconButton, SectionHeader, TopBar, text } from '../common/components'
 import { ConfirmDialog, SingleChoiceDialog, TextInputDialog } from '../common/dialogs'
 import { useObservable } from '../common/hooks'
 import { HandleReorderList, flatRows } from '../common/HandleReorder'
 import { useSnackbarHost } from '../common/SnackbarHost'
 import { ConfigRow, type RowMenuItem } from './ConfigRow'
 import { ShareDialog } from './ShareDialog'
+import { CombinedListDialog } from './CombinedListDialog'
 
 export function ListsRoute({ nav, app }: { nav: Navigator; app: SpiceApp }) {
   const repo = app.repo
   const { colors } = useTheme()
   const lists = useObservable(useMemo(() => repo.observeLists(), [repo]))
   const counts = useObservable(useMemo(() => repo.observeBuyCounts(), [repo]))
+  const combinedLists = useObservable(useMemo(() => repo.observeCombinedLists(), [repo]))
+  const [creatingCombined, setCreatingCombined] = useState(false)
+  const [editingCombined, setEditingCombined] = useState<CombinedList | null>(null)
+  const [deletingCombined, setDeletingCombined] = useState<CombinedList | null>(null)
   const settings = useObservable(app.settings.settings)
   const syncConfig = useObservable(app.settings.syncConfig)
   const snackbar = useSnackbarHost()
@@ -78,6 +83,26 @@ export function ListsRoute({ nav, app }: { nav: Navigator; app: SpiceApp }) {
                 const after = at(idx + 1)
                 if (idx >= 0 && (before == null || after == null || before < after)) void repo.reorderList(key, before, after)
               }} />
+            {/* Combined lists: several lists shown together, chosen from the main screen's list menu. */}
+            <SectionHeader title="Combined lists" />
+            {combinedLists.map((c) => {
+              const refs = decodeRefs(c.lists)
+              const members = lists.filter((l) => refs.some((r) => sameRef(r, listRefOf(l))))
+              return (
+                <ConfigRow key={c.id} name={c.name} color={Brand.ListsDrawer}
+                  subtitle={members.map(displayName).join(', ') || 'No lists'}
+                  menu={[
+                    { label: 'Edit', icon: 'Edit', onClick: () => setEditingCombined(c) },
+                    { label: 'Delete', icon: 'Delete', onClick: () => setDeletingCombined(c) },
+                  ]} />
+              )
+            })}
+            <div class="rp" onClick={() => setCreatingCombined(true)} style={{
+              height: '56px', display: 'flex', alignItems: 'center', padding: '0 16px 0 19px', background: colors.row, cursor: 'pointer',
+            }}>
+              <span style={text(16, 500, colors.text0, { flex: 1 })}>New combined list</span>
+              <Icon name="Add" color={colors.text2} />
+            </div>
           </div>
         </div>
       </div>
@@ -94,6 +119,23 @@ export function ListsRoute({ nav, app }: { nav: Navigator; app: SpiceApp }) {
           validate={async (n) => (!n.trim() ? 'Give it a name' : (await repo.listNameTaken(n, renaming.id)) ? 'That name is already used' : null)}
           onDismiss={() => setRenaming(null)}
           onConfirm={(name) => { const l = renaming; setRenaming(null); void repo.renameList(l.id, name) }} />
+      )}
+      {creatingCombined && (
+        <CombinedListDialog title="New combined list" lists={lists} confirmLabel="Create"
+          nameTaken={(n) => repo.combinedNameTaken(n)} onDismiss={() => setCreatingCombined(false)}
+          onConfirm={(name, refs) => { setCreatingCombined(false); void repo.createCombinedList(name, refs) }} />
+      )}
+      {editingCombined && (
+        <CombinedListDialog title="Edit combined list" lists={lists} initialName={editingCombined.name}
+          initial={decodeRefs(editingCombined.lists)} confirmLabel="Save"
+          nameTaken={(n) => repo.combinedNameTaken(n, editingCombined.id)} onDismiss={() => setEditingCombined(null)}
+          onConfirm={(name, refs) => { const c = editingCombined; setEditingCombined(null); void repo.updateCombinedList(c.id, name, refs) }} />
+      )}
+      {deletingCombined && (
+        <ConfirmDialog title="Delete combined list?"
+          text={`Delete ${deletingCombined.name}? Its lists and their items stay as they are.`}
+          confirmLabel="Delete" destructive onDismiss={() => setDeletingCombined(null)}
+          onConfirm={() => { const c = deletingCombined; setDeletingCombined(null); void repo.deleteCombinedList(c.id) }} />
       )}
       {sharingList && <ShareDialog app={app} list={sharingList} onDismiss={() => setSharingList(null)} />}
       {deleting && (

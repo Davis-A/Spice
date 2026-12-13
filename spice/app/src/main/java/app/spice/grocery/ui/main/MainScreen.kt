@@ -116,6 +116,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.spice.grocery.R
 import app.spice.grocery.data.ALL_LISTS
+import app.spice.grocery.data.COMBINED_PREFIX
 import app.spice.grocery.data.BundleRow
 import app.spice.grocery.data.ShoppingList
 import app.spice.grocery.data.ItemState
@@ -185,8 +186,10 @@ fun MainScreen(
     val catalog by vm.catalog.collectAsState()
     val selection by vm.selection.collectAsState()
     val buyCounts by vm.buyCounts.collectAsState()
+    val combinedLists by vm.combinedLists.collectAsState()
+    val viewTitle by vm.viewTitle.collectAsState()
     val syncOn by vm.syncOn.collectAsState()
-    val allView by vm.allView.collectAsState()
+    val multiView by vm.multiView.collectAsState()
     val listsById by vm.listsById.collectAsState()
     // "Add to which list?" in the All lists view: what to do with the list chosen.
     var chooseList by remember { mutableStateOf<((ShoppingList) -> Unit)?>(null) }
@@ -235,7 +238,7 @@ fun MainScreen(
     LaunchedEffect(Unit) {
         vm.toasts.collectLatest { t ->
             snackbar.currentSnackbarData?.dismiss()
-            val r = withTimeoutOrNull(if (t.action != null) 5000 else 2000) {
+            val r = withTimeoutOrNull(if (t.action != null) 5000 else if (t.long) 4000 else 2000) {
                 snackbar.showSnackbar(t.message, actionLabel = if (t.undo != null) "Undo" else t.action, duration = SnackbarDuration.Indefinite)
             }
             if (r == null) snackbar.currentSnackbarData?.dismiss()
@@ -247,12 +250,12 @@ fun MainScreen(
     }
 
     /**
-     * Runs [action] with the list to add to: the one being shown, or in the All lists view the list the person
-     * picks (straight away if only one list can take new items).
+     * Runs [action] with the list to add to: the one being shown, or when showing several lists the one the person
+     * picks (straight away if only one of them can take new items).
      */
     fun inList(action: (String?) -> Unit) {
-        if (!allView) return action(null)
-        val writable = vm.writableLists()
+        if (!multiView) return action(null)
+        val writable = vm.addableLists()
         when (writable.size) {
             0 -> Unit
             1 -> action(writable[0].id)
@@ -264,7 +267,7 @@ fun MainScreen(
     LaunchedEffect(scanResult) {
         val r = scanResult ?: return@LaunchedEffect
         // Consume only after the lookup: clearing the key first would cancel this effect.
-        if (allView) {
+        if (multiView) {
             val name = vm.lookup(r.code)
             if (name == null) {
                 pendingBarcode = r; addText = TextFieldValue(""); addOpen = true
@@ -331,9 +334,15 @@ fun MainScreen(
                 MainTopBar(
                     tab = tab, tabs = tabs, pagerPage = pager.currentPage,
                     counts = tabs.associateWith { t -> items.count { it.item.state == t.state } },
-                    listName = if (allView) "All lists" else current?.displayName ?: "",
-                    lists = lists.map { it.id to it.displayName }, currentListId = if (allView) ALL_LISTS else current?.id,
-                    buyCounts = buyCounts,
+                    listName = viewTitle ?: current?.displayName ?: "",
+                    // The list menu: All lists, your combined lists, then each list.
+                    lists = buildList {
+                        fun count(ids: Collection<String>) = ids.sumOf { buyCounts[it] ?: 0 }
+                        add(Triple(ALL_LISTS, "All lists", count(lists.map { it.id })))
+                        combinedLists.forEach { c -> add(Triple(COMBINED_PREFIX + c.id, c.name, count(vm.membersOf(c, lists)))) }
+                        lists.forEach { l -> add(Triple(l.id, l.displayName, buyCounts[l.id] ?: 0)) }
+                    },
+                    currentListId = if (multiView) settings.currentListId else current?.id,
                     selectionCount = selection.size,
                     allSelected = selection.isNotEmpty() && items.filter { it.item.state == tab.state }.all { it.item.id in selection },
                     onMenu = { scope.launch { drawer.open() } },
@@ -343,7 +352,7 @@ fun MainScreen(
                     onSend = {
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Shopping list: ${current?.name ?: "All lists"}")
+                            putExtra(Intent.EXTRA_SUBJECT, "Shopping list: ${current?.name ?: viewTitle ?: "All lists"}")
                             putExtra(Intent.EXTRA_TEXT, vm.shareText())
                         }
                         context.startActivity(Intent.createChooser(send, "Share with…"))
@@ -360,9 +369,9 @@ fun MainScreen(
                         items = items.filter { it.item.state == t.state },
                         settings = settings,
                         selection = selection,
-                        allView = allView,
+                        multiView = multiView,
                         // Manual order is per list, so there's no dragging in All lists, nor in a list you can't edit.
-                        reorderable = !allView && current?.canWrite != false,
+                        reorderable = !multiView && current?.canWrite != false,
                         canWrite = { iv -> listsById[iv.item.listId]?.canWrite ?: true },
                         // "Family, Bob's" for a shared list (it already sits in brackets after the name).
                         listName = { iv -> listsById[iv.item.listId]?.let { l -> l.ownerName?.let { "${l.name}, $it's" } ?: l.name } },
@@ -412,7 +421,7 @@ fun MainScreen(
 
             // FAB: only on BUY LIST, or select-all in selection mode.
             // No adding to a list shared with you read-only (in All lists, as long as some list takes new items).
-            val canAdd = if (allView) lists.any { it.canWrite } else current?.canWrite != false
+            val canAdd = if (multiView) vm.addableLists().isNotEmpty() else current?.canWrite != false
             val fabVisible = addOpen || selection.isNotEmpty() || (tab == Tab.BUY && canAdd)
             val snackShowing = snackbar.currentSnackbarData != null
             val fabLift by animateDpAsState(if (snackShowing && !addOpen) 48.dp else 0.dp, tween(200), label = "lift")
@@ -512,7 +521,7 @@ fun MainScreen(
         ) { vm.bundleFromSelected(it); newBundleFromSel = false }
     }
     chooseList?.let { then ->
-        SingleChoiceDialog("Add to which list?", vm.writableLists(), null, { it.displayName }, onDismiss = { chooseList = null }) { l ->
+        SingleChoiceDialog("Add to which list?", vm.addableLists(), null, { it.displayName }, onDismiss = { chooseList = null }) { l ->
             chooseList = null
             then(l)
         }
@@ -558,7 +567,7 @@ private fun TabPage(
     items: List<ItemView>,
     settings: Settings,
     selection: Set<String>,
-    allView: Boolean,
+    multiView: Boolean,
     reorderable: Boolean,
     canWrite: (ItemView) -> Boolean,
     listName: (ItemView) -> String?,
@@ -642,7 +651,7 @@ private fun TabPage(
                                 originKey = i.id,
                                 title = iv.name,
                                 // In All lists, which list it's on; then its bundle.
-                                extra = listOfNotNull(listName(iv).takeIf { allView }, i.bundleName?.takeIf { settings.showBundleName })
+                                extra = listOfNotNull(listName(iv).takeIf { multiView }, i.bundleName?.takeIf { settings.showBundleName })
                                     .joinToString(" · ").ifEmpty { null },
                                 subtitle = itemSubtitle(Units.describe(i.amount, i.unit), i.notes),
                                 color = Brand.category(iv.category.colorIndex),
@@ -699,9 +708,8 @@ private fun MainTopBar(
     pagerPage: Int,
     counts: Map<Tab, Int>,
     listName: String,
-    lists: List<Pair<String, String>>,
+    lists: List<Triple<String, String, Int>>,
     currentListId: String?,
-    buyCounts: Map<String, Int>,
     selectionCount: Int,
     allSelected: Boolean,
     onMenu: () -> Unit,
@@ -737,7 +745,7 @@ private fun MainTopBar(
                         Text(listName, style = roboto(20.sp, FontWeight.Medium, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Icon(Icons.Default.ArrowDropDown, null, tint = Color.White)
                     }
-                    ListDropdown(listMenu, { listMenu = false }, lists, currentListId, buyCounts, onSwitchList, onNewList)
+                    ListDropdown(listMenu, { listMenu = false }, lists, currentListId, onSwitchList, onNewList)
                 }
                 var overflow by remember { mutableStateOf(false) }
                 Box {
@@ -757,17 +765,14 @@ private fun MainTopBar(
 private fun ListDropdown(
     open: Boolean,
     onDismiss: () -> Unit,
-    lists: List<Pair<String, String>>,
+    lists: List<Triple<String, String, Int>>,
     currentListId: String?,
-    buyCounts: Map<String, Int>,
     onSwitch: (String) -> Unit,
     onNew: () -> Unit,
 ) {
     val c = Spice.colors
     DropdownMenu(open, onDismiss, containerColor = c.popup, modifier = Modifier.width(260.dp)) {
-        // All lists first, then each list.
-        val all = ALL_LISTS to "All lists"
-        (listOf(all) + lists).forEach { (id, name) ->
+        lists.forEach { (id, name, n) ->
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clickable { onDismiss(); onSwitch(id) },
                 verticalAlignment = Alignment.CenterVertically,
@@ -775,7 +780,6 @@ private fun ListDropdown(
                 Box(Modifier.width(3.dp).fillMaxHeight().background(if (id == currentListId) Brand.FabAdd else Color.Transparent))
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(name, style = roboto(Spice.sp(16f), FontWeight.Normal, c.text0))
-                    val n = if (id == ALL_LISTS) lists.sumOf { (lid, _) -> buyCounts[lid] ?: 0 } else buyCounts[id] ?: 0
                     Text("$n item${if (n == 1) "" else "s"}", style = roboto(Spice.sp(12f), FontWeight.Normal, c.text3))
                 }
             }

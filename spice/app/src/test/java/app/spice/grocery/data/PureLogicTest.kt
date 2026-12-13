@@ -93,3 +93,19 @@ class SeedTest {
         assertTrue(Seed.catalog.size > 320)
     }
 }
+
+/** Combined lists: references to lists, and the notice when a shared list goes. */
+class CombinedListTest {
+    @Test fun noLongerSharedNamesOneListOrSeveral() {
+        assertEquals("Family (Bob) is no longer shared with you", app.spice.grocery.sync.noLongerShared(listOf("Family (Bob)")))
+        assertEquals("A (Bob), B (Bob) and C (Sue) are no longer shared with you",
+            app.spice.grocery.sync.noLongerShared(listOf("A (Bob)", "B (Bob)", "C (Sue)")))
+    }
+
+    @Test fun listRefsRoundTripAndIgnoreJunk() {
+        val refs = listOf(ListRef(ListRef.SELF, "l1"), ListRef("uBob", "l2"))
+        assertEquals(refs, ListRef.decode(ListRef.encode(refs)))
+        assertEquals(emptyList<ListRef>(), ListRef.decode("not json"))
+        assertEquals(listOf(ListRef("a", "b")), ListRef.decode("""[{"accountId":"a","listId":"b"},{"listId":"x"},3]"""))
+    }
+}

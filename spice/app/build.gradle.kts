@@ -15,6 +15,8 @@ val releaseSigning: Properties? = Properties()
     ?.let { path -> Properties().apply { file(path).inputStream().use { load(it) } } }
 
 android {
+    // Room's exported schemas, for the migration tests.
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
     namespace = "app.spice.grocery"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
@@ -95,4 +97,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.room.testing)
 }

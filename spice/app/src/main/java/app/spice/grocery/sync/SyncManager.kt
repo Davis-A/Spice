@@ -11,9 +11,11 @@ import androidx.work.WorkerParameters
 import androidx.room.withTransaction
 import app.spice.grocery.SpiceApp
 import app.spice.grocery.data.Hlc
+import app.spice.grocery.data.ListRef
 import app.spice.grocery.data.SpiceDatabase
 import app.spice.grocery.data.SyncConfig
 import app.spice.grocery.work.SweepScheduler
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -50,6 +52,12 @@ data class SyncStatus(
  * When to sync (SYNC.md, "Client"): soon after a local change (after the undo window), when the server pushes
  * a change while the app is open, on resume, and every 15 minutes in the background.
  */
+/** "Family (Bob) is no longer shared with you", or "A and B are …". */
+fun noLongerShared(names: List<String>): String {
+    val who = if (names.size <= 1) names.joinToString("") else names.dropLast(1).joinToString(", ") + " and " + names.last()
+    return "$who ${if (names.size <= 1) "is" else "are"} no longer shared with you"
+}
+
 class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, private val hlc: Hlc) {
     private val _status = MutableStateFlow(SyncStatus())
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
@@ -84,6 +92,11 @@ class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, priv
         _status.update { it.copy(running = true) }
         try {
             val r = eng.sync()
+            if (r.lost.isNotEmpty()) {
+                // Lists no longer shared with you leave your combined lists, and you hear about it.
+                app.repo.dropFromCombined(r.lost.map { ListRef.of(it) })
+                noticeQueue.trySend(noLongerShared(r.lost.map { it.displayName }))
+            }
             _status.update {
                 it.copy(
                     running = false, lastSyncAt = System.currentTimeMillis(), error = null, username = r.session.username,
@@ -129,6 +142,13 @@ class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, priv
             .build().toString()
         return link to made
     }
+
+    /**
+     * Things to tell the person about after a sync (e.g. a list no longer shared with them). Queued until the main
+     * screen shows them, so a background sync's news isn't lost.
+     */
+    private val noticeQueue = kotlinx.coroutines.channels.Channel<String>(capacity = 8, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    val notices: kotlinx.coroutines.flow.Flow<String> = noticeQueue.receiveAsFlow()
 
     /** An invite waiting for the user to confirm (from a scanned QR code, a tapped link or typed details). */
     val pendingInvite = MutableStateFlow<Invite?>(null)

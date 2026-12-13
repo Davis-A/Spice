@@ -1154,3 +1154,43 @@ async fn invite_page_offers_the_app_and_the_web_app() {
     );
     assert!(page.contains("spice://join?server=https%3A%2F%2Fspice.example.net&amp;code=ABCD-EFGH&amp;group=1"));
 }
+
+/// CombinedList: a private, synced view of several lists (library capability: never visible to sharees).
+#[tokio::test]
+async fn combined_lists_are_private_and_checked() {
+    let t = T::new();
+    let a = t.user("alice");
+    let b = t.user("bob");
+    let r = t
+        .one(
+            &a,
+            "CombinedList/set",
+            json!({"accountId": a.id, "create": {"cl1": {"name": "Family groceries",
+            "lists": [{"accountId": a.id, "listId": "list0001"}, {"accountId": b.id, "listId": "list0002"}]}}}),
+        )
+        .await;
+    assert!(r["created"]["cl1"].is_object(), "{r}");
+    let got = t.one(&a, "CombinedList/get", json!({"accountId": a.id, "ids": ["cl1"]})).await;
+    assert_eq!(got["list"][0]["lists"][1]["accountId"], json!(b.id));
+    // Defaults to no lists; members must be {accountId, listId} with real ids.
+    let r = t.one(&a, "CombinedList/set", json!({"accountId": a.id, "create": {"cl2": {"name": "Empty"}}})).await;
+    assert!(r["created"]["cl2"].is_object(), "{r}");
+    let got = t.one(&a, "CombinedList/get", json!({"accountId": a.id, "ids": ["cl2"]})).await;
+    assert_eq!(got["list"][0]["lists"], json!([]));
+    for bad in [
+        json!("x"),
+        json!([{"listId": "l1"}]),
+        json!([{"accountId": "a b", "listId": "l1"}]),
+        json!([{"accountId": "a", "listId": "l", "x": 1}]),
+    ] {
+        let r = t
+            .one(&a, "CombinedList/set", json!({"accountId": a.id, "create": {"cl3": {"name": "Bad", "lists": bad}}}))
+            .await;
+        assert_eq!(r["notCreated"]["cl3"]["type"], "invalidProperties", "{r}");
+    }
+    // Sharing a list with bob doesn't show him alice's combined lists.
+    t.one(&a, "ShoppingList/set", json!({"accountId": a.id, "create": {"list0001": {"name": "Groceries"}}})).await;
+    t.share(&a, "list0001", &b, Some(true));
+    let r = t.one(&b, "CombinedList/get", json!({"accountId": a.id})).await;
+    assert!(r.get("error").is_some(), "{r}");
+}

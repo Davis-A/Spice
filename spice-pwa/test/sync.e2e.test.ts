@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp, type SpiceApp } from '../src/app'
-import { displayName, isShared, type Item } from '../src/data/entities'
+import { decodeRefs, displayName, isShared, listRefOf, type Item } from '../src/data/entities'
 import { Seed } from '../src/data/seed'
 import { memoryStorage } from '../src/data/settings'
 import { Invite } from '../src/sync/invite'
@@ -230,6 +230,16 @@ describe.skipIf(!enabled)('sync end to end', () => {
     expect((await item(alice1, 'Coffee')).state).toBe('CART')
     expect(await items(bob, Seed.MAIN_LIST_ID)).toEqual([]) // Bob's own list stays his
 
+    // Bob combines his list with Alice's; the combined list is his alone, on his server account.
+    await bob.repo.createCombinedList('Everything', [listRefOf(bobLists.find((l) => !isShared(l))!), listRefOf(shared)])
+    await sync(bob)
+    const bob2 = await device(tokens.bob)
+    await sync(bob2)
+    const onBob2 = (await first(bob2.repo.observeCombinedLists()))[0]
+    expect(onBob2.name).toBe('Everything')
+    expect(decodeRefs(onBob2.lists)).toEqual([{ accountId: 'self', listId: Seed.MAIN_LIST_ID }, listRefOf(shared)])
+    expect(await first(alice1.repo.observeCombinedLists())).toEqual([])
+
     // Alice checks and stops sharing from her device (Sharing over JMAP); the list leaves Bob's.
     const sharing = (await alice1.sync.sharing())!
     const aliceList = (await first(alice1.repo.observeLists()))[0]
@@ -238,9 +248,17 @@ describe.skipIf(!enabled)('sync end to end', () => {
     expect(who.levels.get(bobPerson.id)).toBe('EDIT')
     await sharing.set(aliceList, bobPerson, 'NONE')
     expect((await sharing.load(aliceList)).levels.size).toBe(0)
+    const notices: string[] = []
+    bob.sync.notices.subscribe((n) => { if (n) notices.push(n.message) })
     await sync(bob)
     expect((await first(bob.repo.observeLists())).length).toBe(1)
     expect(bob.sync.status.get().sharedBy).toEqual([])
+    // Bob hears about it, and the list leaves his combined list (on his other device too, once synced).
+    expect(notices).toEqual(['Groceries (Alice) is no longer shared with you'])
+    expect(decodeRefs((await first(bob.repo.observeCombinedLists()))[0].lists)).toEqual([{ accountId: 'self', listId: Seed.MAIN_LIST_ID }])
+    await sync(bob)
+    await sync(bob2)
+    expect(decodeRefs((await first(bob2.repo.observeCombinedLists()))[0].lists)).toEqual([{ accountId: 'self', listId: Seed.MAIN_LIST_ID }])
   })
 
   it('a device invite made in the app signs in another device', async () => {

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { BundleRow, ItemView } from '../../data/repository'
 import type { ItemState } from '../../data/entities'
 import { Units, displayName } from '../../data/entities'
-import { ALL_LISTS, type Settings } from '../../data/settings'
+import { ALL_LISTS, COMBINED_PREFIX, type Settings } from '../../data/settings'
 import type { ShoppingList } from '../../data/entities'
 import { useObservable } from '../common/hooks'
 import { useBackHandler } from '../common/back'
@@ -70,8 +70,11 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   const catalog = useObservable(vm.catalog)
   const selection = useObservable(vm.selection)
   const buyCounts = useObservable(vm.buyCounts)
+  const combinedLists = useObservable(vm.combinedLists)
+  const viewTitle = useObservable(vm.viewTitle)
+  const count = (ids: Iterable<string>) => [...ids].reduce((sum, id) => sum + (buyCounts.get(id) ?? 0), 0)
   const syncOn = useObservable(vm.syncOn)
-  const allView = useObservable(vm.allView)
+  const multiView = useObservable(vm.multiView)
   const listsById = useObservable(vm.listsById)
   // "Add to which list?" in the All lists view: what to do with the list chosen.
   const [chooseList, setChooseList] = useState<((l: ShoppingList) => void) | null>(null)
@@ -125,12 +128,12 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   }, [])
 
   /**
-   * Runs `action` with the list to add to: the one being shown, or in the All lists view the list the person picks
+   * Runs `action` with the list to add to: the one being shown, or when showing several lists the one the person picks
    * (straight away if only one list can take new items).
    */
   const inList = (action: (listId: string | null) => void) => {
-    if (!vm.allView.get()) return action(null)
-    const writable = vm.writableLists()
+    if (!vm.multiView.get()) return action(null)
+    const writable = vm.addableLists()
     if (writable.length === 1) action(writable[0].id)
     else if (writable.length > 1) setChooseList(() => (l: ShoppingList) => action(l.id))
   }
@@ -139,7 +142,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   useEffect(() => {
     if (!scanResult) return
     void (async () => {
-      if (vm.allView.get()) {
+      if (vm.multiView.get()) {
         const name = await vm.lookup(scanResult.code)
         if (name == null) {
           setPendingBarcode(scanResult)
@@ -203,7 +206,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   )
   const tabItems = (t: Tab) => items.filter((i) => i.item.state === t.state)
   // No adding to a list shared with you read-only (in All lists, as long as some list takes new items).
-  const canAdd = allView ? lists.some((l) => l.canWrite) : current?.canWrite !== false
+  const canAdd = multiView ? vm.addableLists().length > 0 : current?.canWrite !== false
   const fabVisible = addOpen || selection.size > 0 || (tab.id === 'BUY' && canAdd)
   const fabMode: FabMode = selection.size > 0 && !addOpen ? 'SELECT_ALL' : !addOpen ? 'ADD' : !addText.trim() ? 'CLEAR' : 'CONFIRM'
   const lift = snack && !addOpen ? 48 : 0
@@ -214,16 +217,21 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
         <MainTopBar
           tab={tab} tabs={tabs} page={page}
           counts={new Map(tabs.map((t) => [t.id, tabItems(t).length]))}
-          listName={allView ? 'All lists' : current ? displayName(current) : ''}
-          lists={lists.map((l) => [l.id, displayName(l)] as [string, string])} currentListId={allView ? ALL_LISTS : current?.id ?? null}
-          buyCounts={buyCounts}
+          listName={viewTitle ?? (current ? displayName(current) : '')}
+          // The list menu: All lists, your combined lists, then each list.
+          lists={[
+            [ALL_LISTS, 'All lists', count(lists.map((l) => l.id))],
+            ...combinedLists.map((c) => [COMBINED_PREFIX + c.id, c.name, count(vm.membersOf(c, lists))] as MenuEntry),
+            ...lists.map((l) => [l.id, displayName(l), buyCounts.get(l.id) ?? 0] as MenuEntry),
+          ]}
+          currentListId={multiView ? settings.currentListId : current?.id ?? null}
           selectionCount={selection.size}
           allSelected={selection.size > 0 && tabItems(tab).every((i) => selection.has(i.item.id))}
           onMenu={() => setDrawer(true)}
           onTab={(i) => scrollToPage(i, true)}
           onSwitchList={(id) => { vm.switchList(id); scrollToPage(tabs.indexOf(BUY), false) }}
           onNewList={() => setShowNewList(true)}
-          onSend={() => share(`Shopping list: ${current?.name ?? 'All lists'}`, vm.shareText())}
+          onSend={() => share(`Shopping list: ${current?.name ?? viewTitle ?? 'All lists'}`, vm.shareText())}
           onSort={() => setShowSort(true)}
           onClearSelection={() => vm.clearSelection()}
           onMoveSelection={() => setShowMove(true)}
@@ -236,9 +244,9 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
         }}>
           {tabs.map((t) => (
             <div key={t.id} class="pager-page">
-              <TabPage tab={t} items={tabItems(t)} settings={settings} selection={selection} allView={allView}
+              <TabPage tab={t} items={tabItems(t)} settings={settings} selection={selection} multiView={multiView}
                 // Manual order is per list, so there's no dragging in All lists, nor in a list you can't edit.
-                reorderable={!allView && current?.canWrite !== false}
+                reorderable={!multiView && current?.canWrite !== false}
                 canWrite={(iv) => listsById.get(iv.item.listId)?.canWrite ?? true}
                 // "Family, Bob's" for a shared list (it already sits in brackets after the name).
                 listName={(iv) => { const l = listsById.get(iv.item.listId); return l ? (l.ownerName ? `${l.name}, ${l.ownerName}'s` : l.name) : null }}
@@ -339,7 +347,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
           onDismiss={() => setNewBundleFromSel(false)} onConfirm={(n) => { vm.bundleFromSelected(n); setNewBundleFromSel(false) }} />
       )}
       {chooseList && (
-        <SingleChoiceDialog title="Add to which list?" options={vm.writableLists()} selected={null} label={(l) => displayName(l)}
+        <SingleChoiceDialog title="Add to which list?" options={vm.addableLists()} selected={null} label={(l) => displayName(l)}
           onDismiss={() => setChooseList(null)}
           onSelect={(l) => { const then = chooseList; setChooseList(null); then(l) }} />
       )}
@@ -363,12 +371,12 @@ export async function share(_title: string, body: string) {
 
 // ------------------------------------------------------------------ tab pages
 
-function TabPage({ tab, items, settings, selection, allView, reorderable, canWrite, listName, pull, onSwipe, onOpen, onLongPress, onReorder }: {
+function TabPage({ tab, items, settings, selection, multiView, reorderable, canWrite, listName, pull, onSwipe, onOpen, onLongPress, onReorder }: {
   tab: Tab
   items: ItemView[]
   settings: Settings
   selection: Set<string>
-  allView: boolean
+  multiView: boolean
   reorderable: boolean
   canWrite: (iv: ItemView) => boolean
   listName: (iv: ItemView) => string | null
@@ -416,7 +424,7 @@ function TabPage({ tab, items, settings, selection, allView, reorderable, canWri
     const i = iv.item
     const writable = canWrite(iv)
     // In All lists, which list it's on; then its bundle.
-    const extra = [allView ? listName(iv) : null, settings.showBundleName ? i.bundleName : null].filter(Boolean).join(' · ') || null
+    const extra = [multiView ? listName(iv) : null, settings.showBundleName ? i.bundleName : null].filter(Boolean).join(' · ') || null
     return (
       <div style={{ boxShadow: dragging ? '0 8px 16px rgba(0,0,0,0.3)' : undefined, position: 'relative', zIndex: dragging ? 5 : undefined }}>
         <SwipeRow left={left} right={right} enabled={selection.size === 0 && !dragging && writable}
@@ -554,16 +562,15 @@ function PullToRefresh({ scroller, config, children }: {
 
 // ------------------------------------------------------------------ top bar
 
-function MainTopBar({ tab, tabs, page, counts, listName, lists, currentListId, buyCounts, selectionCount, allSelected, onMenu, onTab,
+function MainTopBar({ tab, tabs, page, counts, listName, lists, currentListId, selectionCount, allSelected, onMenu, onTab,
   onSwitchList, onNewList, onSend, onSort, onClearSelection, onMoveSelection, onDeleteSelection }: {
   tab: Tab
   tabs: Tab[]
   page: number
   counts: Map<string, number>
   listName: string
-  lists: [string, string][]
+  lists: MenuEntry[]
   currentListId: string | null
-  buyCounts: Map<string, number>
   selectionCount: number
   allSelected: boolean
   onMenu: () => void
@@ -610,7 +617,7 @@ function MainTopBar({ tab, tabs, page, counts, listName, lists, currentListId, b
         )}
       </div>
       <TabStrip tabs={tabs} page={page} counts={counts} bar={bar} onTab={onTab} />
-      {listMenu && <ListDropdown anchor={listMenu} onDismiss={() => setListMenu(null)} lists={lists} currentListId={currentListId} buyCounts={buyCounts} onSwitch={onSwitchList} onNew={onNewList} />}
+      {listMenu && <ListDropdown anchor={listMenu} onDismiss={() => setListMenu(null)} lists={lists} currentListId={currentListId} onSwitch={onSwitchList} onNew={onNewList} />}
       {overflow && (
         <DropdownMenu anchor={overflow} onDismiss={() => setOverflow(null)}>
           <DropdownMenuItem label="Share list" onClick={() => { setOverflow(null); onSend() }} />
@@ -621,12 +628,14 @@ function MainTopBar({ tab, tabs, page, counts, listName, lists, currentListId, b
   )
 }
 
-function ListDropdown({ anchor, onDismiss, lists, currentListId, buyCounts, onSwitch, onNew }: {
+/** A list menu entry: the id to switch to, its name, and how many items it has to buy. */
+type MenuEntry = [string, string, number]
+
+function ListDropdown({ anchor, onDismiss, lists, currentListId, onSwitch, onNew }: {
   anchor: DOMRect
   onDismiss: () => void
-  lists: [string, string][]
+  lists: MenuEntry[]
   currentListId: string | null
-  buyCounts: Map<string, number>
   onSwitch: (id: string) => void
   onNew: () => void
 }) {
@@ -635,9 +644,7 @@ function ListDropdown({ anchor, onDismiss, lists, currentListId, buyCounts, onSw
   return (
     <DropdownMenu anchor={anchor} onDismiss={onDismiss} alignEnd={false}>
       <div style={{ width: '260px' }}>
-        {/* All lists first, then each list. */}
-        {([[ALL_LISTS, 'All lists'], ...lists] as [string, string][]).map(([id, name]) => {
-          const n = id === ALL_LISTS ? lists.reduce((sum, [lid]) => sum + (buyCounts.get(lid) ?? 0), 0) : buyCounts.get(id) ?? 0
+        {lists.map(([id, name, n]) => {
           return (
             <div class="rp" onClick={() => { onDismiss(); onSwitch(id) }} style={{ height: '52px', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
               <div style={{ width: '3px', alignSelf: 'stretch', background: id === currentListId ? Brand.FabAdd : 'transparent' }} />

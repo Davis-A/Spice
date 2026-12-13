@@ -10,16 +10,18 @@
 // whoever wrote (the UI, the sync engine, another code path).
 import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb'
 import type {
-  Barcode, Bundle, BundleItem, CatalogItem, Category, ChangeLogEntry, Item, ItemState, ListCount, ShoppingList,
+  Barcode, Bundle, BundleItem, CatalogItem, CombinedList, Category, ChangeLogEntry, Item, ItemState, ListCount, ShoppingList,
   SyncRow, SyncState,
 } from './entities'
 import { compareKeys } from './fractionalIndex'
 
 export const STORES = [
   'lists', 'categories', 'catalog', 'barcodes', 'items', 'bundles', 'bundle_items', 'change_log', 'sync_rows',
-  'sync_state',
+  'sync_state', 'combined_lists',
 ] as const
 export type StoreName = (typeof STORES)[number]
+/** The IndexedDB schema version (see SpiceDatabase.open). */
+export const VERSION = 2
 
 /** A change notification for one table. Like a Query trigger, it calls back straight away on subscribe. */
 export class Signal {
@@ -208,6 +210,17 @@ export class ItemDao {
   }
 }
 
+export class CombinedListDao {
+  constructor(private c: Ctx) {}
+  all() {
+    return this.c.run(['combined_lists'], false, async (tx) =>
+      live(await all<CombinedList>(tx, 'combined_lists')).sort((a, b) => byKey(a, b) || (a.nameKey < b.nameKey ? -1 : a.nameKey > b.nameKey ? 1 : 0)))
+  }
+  get(id: string) { return this.c.run(['combined_lists'], false, (tx) => one<CombinedList>(tx, 'combined_lists', id)) }
+  upsert(c: CombinedList) { return this.c.run(['combined_lists'], true, async (tx) => { await tx.objectStore('combined_lists').put(c) }) }
+  allIds() { return this.c.run(['combined_lists'], false, async (tx) => (await tx.objectStore('combined_lists').getAllKeys()) as string[]) }
+}
+
 export class BundleDao {
   constructor(private c: Ctx) {}
   all() { return this.c.run(['bundles'], false, async (tx) => live(await all<Bundle>(tx, 'bundles')).sort(byKey)) }
@@ -301,6 +314,7 @@ export class Daos {
   readonly barcodes: BarcodeDao
   readonly items: ItemDao
   readonly bundles: BundleDao
+  readonly combined: CombinedListDao
   readonly changeLog: ChangeLogDao
   readonly sync: SyncDao
   constructor(c: Ctx) {
@@ -310,6 +324,7 @@ export class Daos {
     this.barcodes = new BarcodeDao(c)
     this.items = new ItemDao(c)
     this.bundles = new BundleDao(c)
+    this.combined = new CombinedListDao(c)
     this.changeLog = new ChangeLogDao(c)
     this.sync = new SyncDao(c)
   }
@@ -327,7 +342,12 @@ export class SpiceDatabase {
 
   /** Open (creating if needed) the database. `factory` lets tests use a separate fake IndexedDB. */
   static async open(name = 'spice', factory?: IDBFactory): Promise<SpiceDatabase> {
-    const upgrade = (db: IDBPDatabase) => {
+    // Versions: 1 the first release; 2 adds combined lists. Each step runs once, in order, on older databases.
+    const upgrade = (db: IDBPDatabase, oldVersion: number) => {
+      if (oldVersion < 1) v1(db)
+      if (oldVersion < 2) db.createObjectStore('combined_lists', { keyPath: 'id' })
+    }
+    const v1 = (db: IDBPDatabase) => {
       db.createObjectStore('lists', { keyPath: 'id' })
       db.createObjectStore('categories', { keyPath: 'id' })
       const catalog = db.createObjectStore('catalog', { keyPath: 'id' })
@@ -348,8 +368,8 @@ export class SpiceDatabase {
       db.createObjectStore('sync_state', { keyPath: ['accountId', 'type'] }).createIndex('accountId', 'accountId')
     }
     const idb = factory
-      ? await withFactory(factory, () => openDB(name, 1, { upgrade }))
-      : await openDB(name, 1, { upgrade })
+      ? await withFactory(factory, () => openDB(name, VERSION, { upgrade }))
+      : await openDB(name, VERSION, { upgrade })
     return new SpiceDatabase(idb)
   }
 
@@ -362,6 +382,7 @@ export class SpiceDatabase {
   barcodes() { return this.auto.barcodes }
   items() { return this.auto.items }
   bundles() { return this.auto.bundles }
+  combined() { return this.auto.combined }
   changeLog() { return this.auto.changeLog }
   sync() { return this.auto.sync }
 
