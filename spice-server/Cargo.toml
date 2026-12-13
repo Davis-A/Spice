@@ -1,0 +1,30 @@
+[package]
+name = "spice-server"
+version = "0.1.0"
+edition = "2024"
+description = "JMAP sync server for the Spice grocery app"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+axum = "0.8"
+getrandom = "0.4.4"
+hex = "0.4.3"
+hyper = { version = "1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", features = ["tokio", "service"] }
+qrcode = { version = "0.15.0", default-features = false }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-stream = { version = "0.1.19", features = ["sync", "time"] }
+toml = "1.2.3"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
+
+[profile.release]
+# A panic ends the process (and the container restarts it) rather than leaving a half-working server.
+panic = "abort"

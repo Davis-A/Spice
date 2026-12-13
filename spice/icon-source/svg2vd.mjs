@@ -1,0 +1,109 @@
+// Converts the icon SVGs written by make-icon.mjs into Android VectorDrawable XML.
+// Handles only the SVG subset make-icon.mjs emits: <g transform>, <rect rx>, <circle>, <ellipse>, <path>,
+// fill/stroke/opacity attributes and one <radialGradient> (as aapt:attr gradient).
+// Usage: node svg2vd.mjs  -> writes ../app/src/main/res/drawable/ic_launcher_*.xml
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const outDir = join(here, '../app/src/main/res/drawable');
+mkdirSync(outDir, { recursive: true });
+
+const attrs = (s) => Object.fromEntries([...s.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+const n = (v, d = 0) => (v === undefined ? d : parseFloat(v));
+const f = (x) => +(+x).toFixed(3);
+
+const rectPath = (a) => {
+  const x = n(a.x), y = n(a.y), w = n(a.width), h = n(a.height), r = Math.min(n(a.rx, n(a.ry)), w / 2, h / 2);
+  if (!r) return `M${x},${y}h${w}v${h}h${-w}z`;
+  return `M${f(x + r)},${y}h${f(w - 2 * r)}a${r},${r} 0 0 1 ${r},${r}v${f(h - 2 * r)}a${r},${r} 0 0 1 ${-r},${r}` +
+    `h${f(-(w - 2 * r))}a${r},${r} 0 0 1 ${-r},${-r}v${f(-(h - 2 * r))}a${r},${r} 0 0 1 ${r},${-r}z`;
+};
+const ellipsePath = (cx, cy, rx, ry) =>
+  `M${f(cx - rx)},${cy}a${rx},${ry} 0 1 0 ${f(2 * rx)},0a${rx},${ry} 0 1 0 ${f(-2 * rx)},0z`;
+
+const hex = (c) => {
+  if (!c || c === 'none') return null;
+  if (/^#[0-9a-f]{3}$/i.test(c)) return '#' + [...c.slice(1)].map((x) => x + x).join('');
+  return c;
+};
+
+function groupsFor(transform) {
+  // Each transform function becomes its own nested group (outermost first).
+  const out = [];
+  for (const m of (transform || '').matchAll(/(\w+)\(([^)]*)\)/g)) {
+    const p = m[2].trim().split(/[\s,]+/).map(Number);
+    if (m[1] === 'translate') out.push(`android:translateX="${p[0]}" android:translateY="${p[1] ?? 0}"`);
+    else if (m[1] === 'scale') out.push(`android:scaleX="${p[0]}" android:scaleY="${p[1] ?? p[0]}"`);
+    else if (m[1] === 'rotate') out.push(`android:rotation="${p[0]}" android:pivotX="${p[1] ?? 0}" android:pivotY="${p[2] ?? 0}"`);
+    else throw new Error('unsupported transform ' + m[1]);
+  }
+  return out;
+}
+
+function convert(svg) {
+  // Gradients
+  const grads = {};
+  for (const m of svg.matchAll(/<radialGradient([^>]*)>([\s\S]*?)<\/radialGradient>/g)) {
+    const a = attrs(m[1]);
+    const pct = (v, size) => (v.endsWith('%') ? (parseFloat(v) / 100) * size : parseFloat(v));
+    const stops = [...m[2].matchAll(/<stop([^>]*)\/>/g)].map((s) => attrs(s[1]));
+    grads[a.id] = `<aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="${f(pct(a.cx, 108))}" android:centerY="${f(pct(a.cy, 108))}" android:gradientRadius="${f(pct(a.r, Math.hypot(108, 108) / Math.SQRT2))}">` +
+      stops.map((s) => `<item android:offset="${s.offset}" android:color="${hex(s['stop-color'])}"/>`).join('') + `</gradient></aapt:attr>`;
+  }
+  const body = svg.replace(/<defs>[\s\S]*?<\/defs>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  let out = '';
+  let depth = 1;
+  const stack = [];
+  const ind = () => '    '.repeat(depth);
+  for (const m of body.matchAll(/<(\/?)(\w+)([^>]*?)(\/?)>/g)) {
+    const [, close, tag, rest, selfClose] = m;
+    if (tag === 'svg') continue;
+    if (tag === 'g') {
+      if (close) { const k = stack.pop(); for (let i = 0; i < k; i++) { depth--; out += `${ind()}</group>\n`; } continue; }
+      const gs = groupsFor(attrs(rest).transform);
+      gs.forEach((g) => { out += `${ind()}<group ${g}>\n`; depth++; });
+      stack.push(gs.length);
+      continue;
+    }
+    const a = attrs(rest);
+    let d;
+    if (tag === 'path') d = a.d;
+    else if (tag === 'rect') d = rectPath(a);
+    else if (tag === 'circle') d = ellipsePath(n(a.cx), n(a.cy), n(a.r), n(a.r));
+    else if (tag === 'ellipse') d = ellipsePath(n(a.cx), n(a.cy), n(a.rx), n(a.ry));
+    else continue;
+    const op = a.opacity !== undefined ? +a.opacity : 1;
+    const fillUrl = a.fill && a.fill.match(/url\(#(\w+)\)/);
+    // SVG default fill is black unless fill="none".
+    const fill = fillUrl ? null : hex(a.fill ?? '#000000');
+    const stroke = hex(a.stroke);
+    let p = `${ind()}<path android:pathData="${d}"`;
+    if (fill) p += ` android:fillColor="${fill}"` + (op < 1 ? ` android:fillAlpha="${op}"` : '');
+    if (fill && a['fill-rule'] === 'evenodd') p += ` android:fillType="evenOdd"`;
+    if (stroke) {
+      p += ` android:strokeColor="${stroke}" android:strokeWidth="${n(a['stroke-width'], 1)}"`;
+      if (op < 1) p += ` android:strokeAlpha="${op}"`;
+      if (a['stroke-linecap']) p += ` android:strokeLineCap="${a['stroke-linecap']}"`;
+      if (a['stroke-linejoin']) p += ` android:strokeLineJoin="${a['stroke-linejoin']}"`;
+    }
+    if (fillUrl) p += `>\n${ind()}    ${grads[fillUrl[1]]}\n${ind()}</path>\n`;
+    else p += `/>\n`;
+    out += p;
+  }
+  return `<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated by icon-source/svg2vd.mjs from make-icon.mjs output. Do not edit by hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+${out}</vector>
+`;
+}
+
+for (const layer of ['background', 'foreground', 'monochrome']) {
+  const svg = readFileSync(join(here, `ic_launcher_${layer}.svg`), 'utf8');
+  writeFileSync(join(outDir, `ic_launcher_${layer}.xml`), convert(svg));
+}
+console.log('wrote VectorDrawables to', outDir);

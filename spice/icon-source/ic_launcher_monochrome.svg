@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432"><g transform="translate(54 55) scale(.84) translate(-55 -54)">
+  <!-- baguette, leaning left behind the bag -->
+  <g transform="rotate(-24 44 46)">
+    <rect x="38" y="22" width="11" height="40" rx="5.5" fill="#000"/>
+    <rect x="39.5" y="27" width="3" height="30" rx="1.5" fill="#000" opacity=".18"/>
+    
+  </g>
+  <!-- orange -->
+  <circle cx="62" cy="45" r="8" fill="#000"/>
+  <circle cx="59.5" cy="42.5" r="2.4" fill="#000" opacity=".3"/>
+  <path d="M62 37.4 q2.5 -3 5 -2.2 q-1.6 2.8 -5 2.2z" fill="#000"/>
+  <!-- leafy greens -->
+  <g>
+    <path d="M52 52 C46 44 47 33 53 27 C56 34 57 43 54 52z" fill="#000"/>
+    <path d="M54 52 C52 41 57 31 66 28 C65 37 61 46 57 52z" fill="#000"/>
+    <path d="M50 52 C43 47 40 39 41 32 C47 35 51 43 53 52z" fill="#000"/>
+    
+  </g>
+  <path d="M66 50 L77 47 L77 81 L66 84z" fill="#000"/>
+  <path fill-rule="evenodd" fill="#000" d="M33,50 L35.06,51.6 L37.13,50 L39.19,51.6 L41.25,50 L43.31,51.6 L45.38,50 L47.44,51.6 L49.5,50 L51.56,51.6 L53.63,50 L55.69,51.6 L57.75,50 L59.81,51.6 L61.88,50 L63.94,51.6 L66,50 L66 84 L33 84z M42 70 A7.5 7.5 0 1 0 57 70 A7.5 7.5 0 1 0 42 70z"/>
+  <path d="M45.9 70.2 l2.5 2.6 l4.9 -5.2" stroke="#000" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>

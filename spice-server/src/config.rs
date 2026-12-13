@@ -1,0 +1,107 @@
+//! Server configuration, from a TOML file. The database holds data only.
+//!
+//! The file is `--config PATH`, else `$SPICE_CONFIG`, else `./spice-server.toml`; only `--config` must exist.
+//! `SPICE_PUBLIC_URL`, `SPICE_LISTEN` and `SPICE_DATABASE` override the file (handy in a container).
+
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+pub const DEFAULT_FILE: &str = "spice-server.toml";
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct File {
+    public_url: Option<String>,
+    listen: Option<String>,
+    database: Option<String>,
+    #[serde(default)]
+    invites: InviteFile,
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct InviteFile {
+    expire_days: Option<i64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    /// The address phones use to reach the server; it goes into invites. Required for `invite`.
+    pub public_url: Option<String>,
+    pub listen: String,
+    /// Resolved against the config file's directory.
+    pub database: PathBuf,
+    pub invite_expire_days: i64,
+    /// Where it came from, for messages.
+    pub source: Option<PathBuf>,
+}
+
+impl Config {
+    /// Load the config file (see the module docs), then apply environment overrides.
+    pub fn load(path: Option<&str>) -> Result<Config, String> {
+        let mut c = Config::load_file(path)?;
+        let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+        if let Some(u) = env("SPICE_PUBLIC_URL") {
+            c.public_url = Some(u.trim_end_matches('/').to_string());
+        }
+        if let Some(l) = env("SPICE_LISTEN") {
+            c.listen = l;
+        }
+        if let Some(d) = env("SPICE_DATABASE") {
+            c.database = d.into();
+        }
+        Ok(c)
+    }
+
+    fn load_file(path: Option<&str>) -> Result<Config, String> {
+        let (file, source) = match path {
+            Some(p) => (Some(PathBuf::from(p)), true),
+            None => {
+                let p =
+                    std::env::var("SPICE_CONFIG").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from(DEFAULT_FILE));
+                (p.exists().then_some(p), false)
+            }
+        };
+        let Some(file) = file else { return Ok(Config::from_file(File::default(), None)) };
+        let text = std::fs::read_to_string(&file)
+            .map_err(|e| if source { format!("can't read {}: {e}", file.display()) } else { e.to_string() })?;
+        let parsed: File = toml::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        if let Some(d) = parsed.invites.expire_days
+            && !(1..=365).contains(&d)
+        {
+            return Err(format!("{}: invites.expire_days must be from 1 to 365", file.display()));
+        }
+        Ok(Config::from_file(parsed, Some(file)))
+    }
+
+    fn from_file(f: File, source: Option<PathBuf>) -> Config {
+        let dir = source.as_deref().and_then(Path::parent).map(Path::to_path_buf).unwrap_or_default();
+        let db = PathBuf::from(f.database.unwrap_or_else(|| "spice.db".into()));
+        Config {
+            public_url: f.public_url.map(|u| u.trim_end_matches('/').to_string()),
+            listen: f.listen.unwrap_or_else(|| "127.0.0.1:8787".into()),
+            database: if db.is_absolute() { db } else { dir.join(db) },
+            invite_expire_days: f.invites.expire_days.unwrap_or(7),
+            source,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_and_resolves_paths() {
+        let f: File = toml::from_str(
+            "public_url = \"https://spice.example.net/\"\ndatabase = \"data/s.db\"\n[invites]\nexpire_days = 3\n",
+        )
+        .unwrap();
+        let c = Config::from_file(f, Some(PathBuf::from("/etc/spice/spice-server.toml")));
+        assert_eq!(c.public_url.as_deref(), Some("https://spice.example.net"));
+        assert_eq!(c.database, PathBuf::from("/etc/spice/data/s.db"));
+        assert_eq!(c.invite_expire_days, 3);
+        assert_eq!(c.listen, "127.0.0.1:8787");
+        assert!(toml::from_str::<File>("pubic_url = \"typo\"").is_err(), "typos are errors");
+    }
+}

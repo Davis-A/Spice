@@ -1,0 +1,225 @@
+package app.spice.grocery.sync
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.room.withTransaction
+import app.spice.grocery.SpiceApp
+import app.spice.grocery.data.Hlc
+import app.spice.grocery.data.SpiceDatabase
+import app.spice.grocery.data.SyncConfig
+import app.spice.grocery.work.SweepScheduler
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.sse.EventSource
+import java.util.concurrent.TimeUnit
+
+data class SyncStatus(
+    val configured: Boolean = false,
+    val running: Boolean = false,
+    val lastSyncAt: Long? = null,
+    val error: String? = null,
+    val username: String? = null,
+    /** Names of people who share lists with you. */
+    val sharedBy: List<String> = emptyList(),
+    /** Settings → Sync can show "Add a device" (the server supports it) and "Invite people" (you're an admin). */
+    val canInviteDevices: Boolean = false,
+    val canInvitePeople: Boolean = false,
+    val problems: List<String> = emptyList(),
+)
+
+/**
+ * When to sync (SYNC.md, "Client"): soon after a local change (after the undo window), when the server pushes
+ * a change while the app is open, on resume, and every 15 minutes in the background.
+ */
+class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, private val hlc: Hlc) {
+    private val _status = MutableStateFlow(SyncStatus())
+    val status: StateFlow<SyncStatus> = _status.asStateFlow()
+
+    private val mutex = Mutex()
+    private var engine: Pair<SyncConfig, SyncEngine>? = null
+    private val requests = MutableSharedFlow<Long>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private var push: EventSource? = null
+    private var foreground = false
+    private lateinit var scope: CoroutineScope
+
+    fun start(scope: CoroutineScope) {
+        this.scope = scope
+        scope.launch {
+            app.settings.syncConfig.collect { c ->
+                _status.update { it.copy(configured = c != null) }
+                if (c != null) { SyncWorker.schedule(app); request(0) } else SyncWorker.cancel(app)
+            }
+        }
+        // Local edits: wait out the undo snackbar so a quick undo never reaches the server.
+        scope.launch { db.changeLog().observeLatest().drop(1).collect { request(LOCAL_DELAY_MS) } }
+        scope.launch { requests.collectLatest { d -> delay(d); scope.launch { syncNow() } } }
+    }
+
+    fun request(delayMs: Long = 0) {
+        requests.tryEmit(delayMs)
+    }
+
+    suspend fun syncNow(): Boolean = mutex.withLock {
+        val c = app.settings.syncConfig.first() ?: return false
+        val eng = engine?.takeIf { it.first == c }?.second ?: SyncEngine(db, JmapClient(c.url, c.token), hlc).also { engine = c to it }
+        _status.update { it.copy(running = true) }
+        try {
+            val r = eng.sync()
+            _status.update {
+                it.copy(
+                    running = false, lastSyncAt = System.currentTimeMillis(), error = null, username = r.session.username,
+                    sharedBy = r.session.accounts.filter { a -> !a.isPersonal }.map { a -> a.name }, problems = r.problems,
+                    canInviteDevices = r.session.canInviteDevices, canInvitePeople = r.session.canInvitePeople,
+                )
+            }
+            if (r.pulled > 0) SweepScheduler.reschedule(app)
+            if (foreground && push == null) listen()
+            true
+        } catch (e: CancellationException) {
+            _status.update { it.copy(running = false) }
+            throw e
+        } catch (e: Exception) {
+            _status.update { it.copy(running = false, error = e.message ?: e.javaClass.simpleName) }
+            false
+        }
+    }
+
+    /**
+     * Sharing for one of your own lists, or null when not signed in. Syncs first, so a list made on this phone
+     * exists on the server before it's shared.
+     */
+    suspend fun sharing(): Sharing? {
+        val c = app.settings.syncConfig.first() ?: return null
+        syncNow()
+        return Sharing(JmapClient(c.url, c.token))
+    }
+
+    /**
+     * Make an invite link to show as a QR code: for another of your devices ([signOutOthers] when moving to a new
+     * phone), or, for admins, for new people ([people]). It names this device's server, so the new device uses the
+     * same address.
+     */
+    suspend fun makeInvite(people: Boolean, signOutOthers: Boolean): Pair<String, MadeInvite> {
+        val c = app.settings.syncConfig.first() ?: throw JmapException("not signed in")
+        val made = JmapClient(c.url, c.token).makeInvite(people, signOutOthers)
+        val link = android.net.Uri.Builder().scheme("spice").authority("join")
+            .appendQueryParameter("server", c.url).appendQueryParameter("code", made.code)
+            .apply { if (people) appendQueryParameter("group", "1") }
+            .build().toString()
+        return link to made
+    }
+
+    /** An invite waiting for the user to confirm (from a scanned QR code, a tapped link or typed details). */
+    val pendingInvite = MutableStateFlow<Invite?>(null)
+
+    /** Use an invite. If this phone was signed in to a server already, that connection is replaced. */
+    suspend fun join(invite: Invite, name: String?): JoinResult {
+        val r = redeemInvite(invite, deviceName(), name)
+        if (r is JoinResult.Joined) {
+            if (app.settings.syncConfig.first() != null) disconnect()
+            app.settings.setSyncConfig(SyncConfig(invite.server, r.token))
+            pendingInvite.value = null
+        }
+        return r
+    }
+
+    /** "Pixel 9", "Samsung SM-S921B": shown by `spice-server devices`. */
+    private fun deviceName(): String {
+        val make = android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
+        val model = android.os.Build.MODEL
+        return if (model.startsWith(make, ignoreCase = true) || make.equals("Google", ignoreCase = true)) model else "$make $model"
+    }
+
+    /** Check the server and token, then save them. Returns an error message, or null on success. */
+    suspend fun connect(url: String, token: String): String? {
+        val clean = url.trim().trimEnd('/').let { if ("://" in it) it else "https://$it" }
+        return try {
+            JmapClient(clean, token.trim()).session()
+            app.settings.setSyncConfig(SyncConfig(clean, token.trim()))
+            null
+        } catch (e: Exception) {
+            e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    /** Stop syncing. Your data stays; lists other people shared with you are removed from this phone. */
+    suspend fun disconnect() = mutex.withLock {
+        push?.cancel(); push = null
+        engine = null
+        app.settings.setSyncConfig(null)
+        db.withTransaction {
+            for (l in db.lists().shared()) { db.items().purgeList(l.id); db.lists().purge(l.id) }
+            db.sync().clearRows()
+            db.sync().clearStates()
+        }
+        _status.value = SyncStatus()
+    }
+
+    fun onForeground() {
+        foreground = true
+        request(0)
+    }
+
+    fun onBackground() {
+        foreground = false
+        push?.cancel(); push = null
+    }
+
+    private fun listen() {
+        val eng = engine ?: return
+        scope.launch {
+            push = runCatching {
+                JmapClient(eng.first.url, eng.first.token).listen(
+                    onState = { request(0) },
+                    onClosed = {
+                        push = null
+                        if (foreground) scope.launch { delay(30_000); if (foreground && push == null) listen() }
+                    },
+                )
+            }.getOrNull()
+        }
+    }
+
+    companion object {
+        const val LOCAL_DELAY_MS = 5_000L
+    }
+}
+
+class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as SpiceApp
+        return if (app.sync.syncNow()) Result.success() else Result.retry()
+    }
+
+    companion object {
+        private const val NAME = "spice-sync"
+
+        fun schedule(ctx: Context) {
+            val req = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+
+        fun cancel(ctx: Context) = WorkManager.getInstance(ctx).cancelUniqueWork(NAME)
+    }
+}

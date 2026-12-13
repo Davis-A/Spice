@@ -1,0 +1,36 @@
+# spice-server with Docker Compose (or Podman Compose). Run from this directory:
+#
+#   mkdir -p data && cp spice-server.example.toml data/spice-server.toml   # then edit public_url
+#   docker compose up -d
+#   docker compose exec spice spice-server invite
+#
+# ./data on the host holds everything: spice-server.toml (config) and spice.db (+ its -wal/-shm files).
+# Create it yourself before the first start (otherwise Docker creates it owned by root and the server can't
+# write to it). Back up while it runs with `sqlite3 data/spice.db ".backup spice-backup.db"` on the host.
+
+services:
+  spice:
+    build: .
+    image: spice-server
+    # Or use the prebuilt image instead of building (delete the build: line above):
+    # image: ghcr.io/davis-a/spice:latest
+    container_name: spice
+    restart: unless-stopped
+    # Run as your own user, so the files in ./data are yours. 1000:1000 is the usual first user on Linux; if
+    # `id -u` / `id -g` say otherwise, set SPICE_UID / SPICE_GID (e.g. in a .env file next to this one).
+    user: "${SPICE_UID:-1000}:${SPICE_GID:-1000}"
+    ports:
+      # Only this machine can reach it: put a TLS proxy (Caddy, tailscale serve) in front for phones.
+      # To let phones on your home network connect directly instead, use "8787:8787".
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./data:/data
+    # Hardening: nothing but /data is writable, no extra privileges, and bounded memory and processes.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
+    # environment:               # optional: overrides for values in data/spice-server.toml
+    #   SPICE_PUBLIC_URL: https://spice.example.net

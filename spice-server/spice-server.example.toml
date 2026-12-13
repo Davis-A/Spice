@@ -1,0 +1,14 @@
+# Copy to spice-server.toml (read from the current directory, or pass --config PATH).
+
+# The address phones use to reach this server. It goes into invite links and QR codes.
+public_url = "https://spice.example.net"
+
+# Where to listen. Put a TLS proxy (Caddy, nginx, `tailscale serve`) in front of it.
+listen = "127.0.0.1:8787"
+
+# SQLite file, relative to this config file.
+database = "spice.db"
+
+[invites]
+# Days until an unused invite stops working.
+expire_days = 7

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432"><g transform="translate(54 55) scale(.84) translate(-55 -54)"><ellipse cx="55" cy="85.5" rx="25" ry="2.6" fill="#000" opacity=".18"/>
+  <!-- baguette, leaning left behind the bag -->
+  <g transform="rotate(-24 44 46)">
+    <rect x="38" y="22" width="11" height="40" rx="5.5" fill="#e6b46e"/>
+    <rect x="39.5" y="27" width="3" height="30" rx="1.5" fill="#ffffff" opacity=".18"/>
+    <path d="M40.5 29 l6 -3" stroke="#c48a45" stroke-width="1.6" stroke-linecap="round"/><path d="M40.5 36 l6 -3" stroke="#c48a45" stroke-width="1.6" stroke-linecap="round"/><path d="M40.5 43 l6 -3" stroke="#c48a45" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+  <!-- orange -->
+  <circle cx="62" cy="45" r="8" fill="#f89f35"/>
+  <circle cx="59.5" cy="42.5" r="2.4" fill="#ffffff" opacity=".3"/>
+  <path d="M62 37.4 q2.5 -3 5 -2.2 q-1.6 2.8 -5 2.2z" fill="#0b7d44"/>
+  <!-- leafy greens -->
+  <g>
+    <path d="M52 52 C46 44 47 33 53 27 C56 34 57 43 54 52z" fill="#0b7d44"/>
+    <path d="M54 52 C52 41 57 31 66 28 C65 37 61 46 57 52z" fill="#11a65c"/>
+    <path d="M50 52 C43 47 40 39 41 32 C47 35 51 43 53 52z" fill="#4cc47f"/>
+    <path d="M55.5 51 C56 43 59 36 63 31" stroke="#0b7d44" stroke-width=".9" fill="none" stroke-linecap="round"/>
+  </g>
+  <!-- gusset (side panel) -->
+  <path d="M66 50 L77 47 L77 81 L66 84z" fill="#b5804b"/>
+  <path d="M66 50 L71.5 56 L71.5 82.5" stroke="#94643a" stroke-width=".8" fill="none" opacity=".7"/>
+  <!-- front face with serrated top -->
+  <path d="M33,50 L35.06,51.6 L37.13,50 L39.19,51.6 L41.25,50 L43.31,51.6 L45.38,50 L47.44,51.6 L49.5,50 L51.56,51.6 L53.63,50 L55.69,51.6 L57.75,50 L59.81,51.6 L61.88,50 L63.94,51.6 L66,50 L66 84 L33 84z" fill="#d4a06a"/>
+  <!-- folded rim band -->
+  <rect x="33" y="51.6" width="33" height="4.4" fill="#b5804b" opacity=".55"/>
+  <!-- bottom fold line -->
+  <path d="M34 80 H65" stroke="#a87545" stroke-width=".7" opacity=".6"/>
+  <!-- checklist badge -->
+  <circle cx="49.5" cy="70" r="7.5" fill="#ffffff"/>
+  <path d="M45.9 70.2 l2.5 2.6 l4.9 -5.2" stroke="#008777" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
