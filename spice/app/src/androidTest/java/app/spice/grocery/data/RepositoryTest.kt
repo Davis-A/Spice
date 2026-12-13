@@ -110,6 +110,27 @@ class RepositoryTest {
         return id
     }
 
+    @Test fun allListsViewShowsEveryLiveList() = runBlocking {
+        val other = repo.createList("Hardware")
+        repo.addItem(list, ItemState.BUY, "Milk", merge = true)
+        repo.addItem(other, ItemState.BUY, "Nails", merge = true)
+        val gone = repo.createList("Old")
+        repo.addItem(gone, ItemState.BUY, "Glue", merge = true)
+        repo.deleteList(gone, null)
+        assertEquals(listOf("Milk", "Nails"), repo.observeAllListItems().first().map { it.item.name }.sorted())
+    }
+
+    @Test fun movingInPlaceKeepsEachItemOnItsList() = runBlocking {
+        val other = repo.createList("Hardware")
+        val (a, _) = repo.addItem(list, ItemState.BUY, "Milk", merge = true)
+        val (b, _) = repo.addItem(other, ItemState.BUY, "Nails", merge = true)
+        repo.moveItemsInPlace(listOf(a, b), ItemState.CART)
+        val moved = repo.observeAllListItems().first().associate { it.item.name to it.item }
+        assertEquals(ItemState.CART, moved["Milk"]!!.state)
+        assertEquals(list, moved["Milk"]!!.listId)
+        assertEquals(other, moved["Nails"]!!.listId)
+    }
+
     @Test fun sweepLeavesReadOnlyListsToTheirOwner() = runBlocking {
         val ro = sharedReadOnlyList()
         db.items().upsert(Item("i1", ro, ItemState.CART, "Bread", "bread", sortKey = "a", addedAt = now, stateChangedAt = now, createdAt = now, updatedAt = ""))

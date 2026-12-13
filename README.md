@@ -10,6 +10,8 @@ A shopping list app for Android, with an optional self-hosted sync server for yo
 * **Works offline.** Everything lives on your phone. Sync is optional.
 * **Sync with people you know.** Run `spice-server` (it fits in a small container), invite people with a QR
   code, and share individual lists, read-only or read-write. It speaks JMAP (RFC 8620).
+* **All lists at once.** Pick "All lists" to see every list, yours and those shared with you, in one view.
+  Items you can't change (on a list shared with you read-only) show a padlock.
 * Light, dark and OLED-black themes.
 
 ## Layout

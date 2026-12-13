@@ -3,6 +3,7 @@ package app.spice.grocery.ui.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.spice.grocery.SpiceApp
+import app.spice.grocery.data.ALL_LISTS
 import app.spice.grocery.data.BundleRow
 import app.spice.grocery.data.CatalogView
 import app.spice.grocery.data.ItemState
@@ -54,13 +55,23 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
     val settings: StateFlow<Settings> = settingsStore.flow.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val lists: StateFlow<List<ShoppingList>> = repo.observeLists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** Showing every list together (All lists) rather than one. */
+    val allView: StateFlow<Boolean> = settings.map { it.currentListId == ALL_LISTS }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** The list being shown; null in the All lists view. */
     val currentList: StateFlow<ShoppingList?> = combine(lists, settings) { ls, s ->
-        ls.firstOrNull { it.id == s.currentListId } ?: ls.firstOrNull()
+        if (s.currentListId == ALL_LISTS) null else ls.firstOrNull { it.id == s.currentListId } ?: ls.firstOrNull()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val items: StateFlow<List<ItemView>> = currentList.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
-        if (id == null) flowOf(emptyList()) else repo.observeListItems(id)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val items: StateFlow<List<ItemView>> = combine(allView, currentList.map { it?.id }) { all, id -> if (all) ALL_LISTS else id }
+        .distinctUntilChanged().flatMapLatest { key ->
+            when (key) {
+                null -> flowOf(emptyList())
+                ALL_LISTS -> repo.observeAllListItems()
+                else -> repo.observeListItems(key)
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val listsById: StateFlow<Map<String, ShoppingList>> = lists.map { ls -> ls.associateBy { it.id } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
@@ -133,14 +144,15 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
     }
 
     /** Enter / ✓: exact catalogue match, else a new item. */
-    fun addTyped(text: String, state: ItemState) {
+    fun addTyped(text: String, state: ItemState, toListId: String? = null) {
         val t = text.trim()
         if (t.isEmpty()) return
-        addName(t, state)
+        addName(t, state, toListId)
     }
 
-    fun addName(name: String, state: ItemState) {
-        val id = listId ?: return
+    /** Adds to [toListId], or to the list being shown. */
+    fun addName(name: String, state: ItemState, toListId: String? = null) {
+        val id = toListId ?: listId ?: return
         viewModelScope.launch {
             repo.addItem(id, state, name, settings.value.mergeExisting)
             if (state == ItemState.CART || state == ItemState.NEXT) SweepScheduler.reschedule(app)
@@ -157,10 +169,11 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
                 .take(size).map { BundleRow(it.catalog.name, null, "unit", "") }
         } else repo.bundleRowsFor(s.bundleId)
 
-    suspend fun covered(row: BundleRow): Boolean = listId?.let { repo.covered(it, row) } ?: false
+    suspend fun covered(row: BundleRow, toListId: String? = null): Boolean =
+        (toListId ?: listId)?.let { repo.covered(it, row) } ?: false
 
-    fun addBundle(s: Suggestion.BundleSuggestion, rows: List<BundleRow>) {
-        val id = listId ?: return
+    fun addBundle(s: Suggestion.BundleSuggestion, rows: List<BundleRow>, toListId: String? = null) {
+        val id = toListId ?: listId ?: return
         viewModelScope.launch {
             repo.addBundleToList(id, if (s.bundleId == null) null else s.name, rows, s.servings, settings.value.mergeExisting)
             if (s.bundleId == null) {
@@ -214,14 +227,14 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
     }
 
     fun shareText(): String {
-        val l = currentList.value ?: return ""
+        val l = currentList.value ?: if (allView.value) null else return ""
         val s = settings.value
         val buy = items.value.filter { it.item.state == ItemState.BUY }
         val rows = sectioned(
             buy.map { Sortable(it, it.item.id, it.item.name, it.category, it.item.sortKey, it.item.addedAt) },
             s.sort,
         )
-        val sb = StringBuilder("${l.name}\n\n")
+        val sb = StringBuilder("${l?.name ?: "All lists"}\n\n")
         rows.forEach { r ->
             when (r) {
                 is Row.Header -> if (s.sort == SortMethod.CATEGORY) sb.append("\n${r.title}\n")
@@ -250,8 +263,9 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
     }
 
     fun moveSelected(state: ItemState, toListId: String? = null) = viewModelScope.launch {
-        val target = toListId ?: listId ?: return@launch
-        repo.moveItemsToList(selection.value, target, state)
+        // In All lists, a state change leaves each item on its own list.
+        if (toListId == null && allView.value) repo.moveItemsInPlace(selection.value, state)
+        else repo.moveItemsToList(selection.value, toListId ?: listId ?: return@launch, state)
         selection.value = emptySet()
         SweepScheduler.reschedule(app)
     }
@@ -266,6 +280,9 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
 
     // ------------------------------------------------------------------ barcode
 
+    /** The catalogue name a barcode is linked to, if any (the All lists view adds it once a list is chosen). */
+    suspend fun lookup(code: String): String? = repo.lookupBarcode(code)?.name
+
     /** Returns the catalogue name if [code] is known (then it's added), else null. */
     suspend fun scanned(code: String, state: ItemState): String? {
         val c = repo.lookupBarcode(code) ?: return null
@@ -276,8 +293,8 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
         return c.name
     }
 
-    fun linkAndAdd(code: String, format: String, name: String, state: ItemState) {
-        val id = listId ?: return
+    fun linkAndAdd(code: String, format: String, name: String, state: ItemState, toListId: String? = null) {
+        val id = toListId ?: listId ?: return
         viewModelScope.launch {
             repo.linkBarcode(code, format, name)
             repo.addItem(id, state, name, settings.value.mergeExisting)

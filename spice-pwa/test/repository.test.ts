@@ -307,6 +307,27 @@ describe('Repository', () => {
     return 'shared-ro'
   }
 
+  it('the All lists view shows every live list', async () => {
+    const other = await repo.createList('Hardware')
+    await repo.addItem(list, 'BUY', 'Milk', true)
+    await repo.addItem(other, 'BUY', 'Nails', true)
+    const gone = await repo.createList('Old')
+    await repo.addItem(gone, 'BUY', 'Glue', true)
+    await repo.deleteList(gone, null)
+    expect((await first(repo.observeAllListItems())).map((v) => v.item.name).sort()).toEqual(['Milk', 'Nails'])
+  })
+
+  it('moving in place keeps each item on its list', async () => {
+    const other = await repo.createList('Hardware')
+    const [a] = await repo.addItem(list, 'BUY', 'Milk', true)
+    const [b] = await repo.addItem(other, 'BUY', 'Nails', true)
+    await repo.moveItemsInPlace([a, b], 'CART')
+    const moved = new Map((await first(repo.observeAllListItems())).map((v) => [v.item.name, v.item]))
+    expect(moved.get('Milk')!.state).toBe('CART')
+    expect(moved.get('Milk')!.listId).toBe(list)
+    expect(moved.get('Nails')!.listId).toBe(other)
+  })
+
   it('the sweep leaves read-only lists to their owner', async () => {
     const ro = await sharedReadOnlyList()
     await db.items().upsert({ id: 'i1', listId: ro, state: 'CART', name: 'Bread', nameKey: 'bread', bundleName: null, notes: '', amount: null, unit: 'unit', sortKey: 'a', addedAt: now, stateChangedAt: now, createdAt: now, updatedAt: '', deleted: false })

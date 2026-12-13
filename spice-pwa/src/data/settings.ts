@@ -60,6 +60,9 @@ export const defaultSettings: Settings = {
   seenManualSortHint: false,
 }
 
+/** `Settings.currentListId` for the All lists view: every list, yours and shared with you, together. */
+export const ALL_LISTS = 'all'
+
 export interface SyncConfig {
   readonly url: string
   readonly token: string

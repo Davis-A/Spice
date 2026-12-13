@@ -49,6 +49,9 @@ data class Settings(
 
 data class SyncConfig(val url: String, val token: String)
 
+/** [Settings.currentListId] for the All lists view: every list, yours and shared with you, together. */
+const val ALL_LISTS = "all"
+
 private val Context.dataStore by preferencesDataStore("settings")
 
 class SettingsStore(private val context: Context) {

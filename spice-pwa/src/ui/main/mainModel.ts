@@ -4,7 +4,7 @@ import type { BundleRow, CatalogView, ItemView, UndoToken } from '../../data/rep
 import type { Bundle, ItemState, ShoppingList } from '../../data/entities'
 import { Units } from '../../data/entities'
 import { nameKey } from '../../data/hlc'
-import type { Settings, SortMethod } from '../../data/settings'
+import { ALL_LISTS, type Settings, type SortMethod } from '../../data/settings'
 import { State, type Observable } from '../../data/observable'
 import { SweepScheduler } from '../../work/sweep'
 import { sectioned } from '../common/sections'
@@ -41,6 +41,9 @@ export class MainModel {
   readonly settingsStore
   readonly settings: Observable<Settings>
   readonly lists: Observable<ShoppingList[]>
+  /** Showing every list together (All lists) rather than one. */
+  readonly allView: State<boolean>
+  /** The list being shown; null in the All lists view. */
   readonly currentList: State<ShoppingList | null>
   readonly listsById: State<Map<string, ShoppingList>>
   readonly items = new State<ItemView[]>([])
@@ -64,13 +67,17 @@ export class MainModel {
     // Keep the queries live for the app's lifetime (the Android ViewModel uses SharingStarted.Eagerly).
     this.catalog.subscribe(() => {})
     this.bundles.subscribe(() => {})
+    this.allView = combine([this.settings], () => this.settings.get().currentListId === ALL_LISTS)
     this.currentList = combine<ShoppingList | null>([this.lists, this.settings], () => {
       const ls = this.lists.get()
       const id = this.settings.get().currentListId
+      if (id === ALL_LISTS) return null
       return ls.find((l) => l.id === id) ?? ls[0] ?? null
     })
-    this.currentList.subscribe((l) => this.watchItems(l?.id ?? null))
     this.listsById = combine([this.lists], () => new Map(this.lists.get().map((l) => [l.id, l])))
+    const watch = () => this.watchItems(this.allView.get() ? ALL_LISTS : this.currentList.get()?.id ?? null)
+    this.currentList.subscribe(watch)
+    this.allView.subscribe(watch)
     const counts = this.repo.observeBuyCounts()
     this.buyCounts = combine([counts], () => new Map(counts.get().map((c) => [c.listId, c.n])))
     this.syncOn = combine([app.settings.syncConfig], () => app.settings.syncConfig.get() != null)
@@ -85,7 +92,8 @@ export class MainModel {
       this.items.set([])
       return
     }
-    this.itemsOff = this.repo.observeListItems(id).subscribe((v) => this.items.set(v))
+    const q = id === ALL_LISTS ? this.repo.observeAllListItems() : this.repo.observeListItems(id)
+    this.itemsOff = q.subscribe((v) => this.items.set(v))
   }
 
   /** False for an item on a list someone shared with you read-only. */
@@ -150,13 +158,14 @@ export class MainModel {
   }
 
   /** Enter / ✓: exact catalogue match, else a new item. */
-  addTyped(text: string, state: ItemState) {
+  addTyped(text: string, state: ItemState, toListId: string | null = null) {
     const t = text.trim()
-    if (t) this.addName(t, state)
+    if (t) this.addName(t, state, toListId)
   }
 
-  addName(name: string, state: ItemState) {
-    const id = this.listId
+  /** Adds to `toListId`, or to the list being shown. */
+  addName(name: string, state: ItemState, toListId: string | null = null) {
+    const id = toListId ?? this.listId
     if (!id) return
     void (async () => {
       await this.repo.addItem(id, state, name, this.settings.get().mergeExisting)
@@ -180,13 +189,13 @@ export class MainModel {
     return this.repo.bundleRowsFor(s.bundleId)
   }
 
-  async covered(row: BundleRow): Promise<boolean> {
-    const id = this.listId
+  async covered(row: BundleRow, toListId: string | null = null): Promise<boolean> {
+    const id = toListId ?? this.listId
     return id ? this.repo.covered(id, row) : false
   }
 
-  addBundle(s: Extract<Suggestion, { kind: 'bundle' }>, rows: BundleRow[]) {
-    const id = this.listId
+  addBundle(s: Extract<Suggestion, { kind: 'bundle' }>, rows: BundleRow[], toListId: string | null = null) {
+    const id = toListId ?? this.listId
     if (!id) return
     void (async () => {
       await this.repo.addBundleToList(id, s.bundleId == null ? null : s.name, rows, s.servings, this.settings.get().mergeExisting)
@@ -251,11 +260,11 @@ export class MainModel {
 
   shareText(): string {
     const l = this.currentList.get()
-    if (!l) return ''
+    if (!l && !this.allView.get()) return ''
     const s = this.settings.get()
     const buy = this.items.get().filter((i) => i.item.state === 'BUY')
     const rows = sectioned(buy.map((i) => ({ value: i, key: i.item.id, name: i.item.name, category: i.category, sortKey: i.item.sortKey, time: i.item.addedAt })), s.sort)
-    let sb = `${l.name}\n\n`
+    let sb = `${l?.name ?? 'All lists'}\n\n`
     for (const r of rows) {
       if (r.kind === 'header') {
         if (s.sort === 'CATEGORY') sb += `\n${r.title}\n`
@@ -290,9 +299,13 @@ export class MainModel {
   }
   moveSelected(state: ItemState, toListId: string | null = null) {
     void (async () => {
-      const target = toListId ?? this.listId
-      if (!target) return
-      await this.repo.moveItemsToList([...this.selection.get()], target, state)
+      // In All lists, a state change leaves each item on its own list.
+      if (toListId == null && this.allView.get()) await this.repo.moveItemsInPlace([...this.selection.get()], state)
+      else {
+        const target = toListId ?? this.listId
+        if (!target) return
+        await this.repo.moveItemsToList([...this.selection.get()], target, state)
+      }
       this.selection.set(new Set())
       SweepScheduler.reschedule(this.app)
     })()
@@ -310,6 +323,11 @@ export class MainModel {
 
   // ------------------------------------------------------------------ barcode
 
+  /** The catalogue name a barcode is linked to, if any (the All lists view adds it once a list is chosen). */
+  async lookup(code: string): Promise<string | null> {
+    return (await this.repo.lookupBarcode(code))?.name ?? null
+  }
+
   /** Returns the catalogue name if `code` is known (then it's added), else null. */
   async scanned(code: string, state: ItemState): Promise<string | null> {
     const c = await this.repo.lookupBarcode(code)
@@ -322,8 +340,8 @@ export class MainModel {
     return c.name
   }
 
-  linkAndAdd(code: string, format: string, name: string, state: ItemState) {
-    const id = this.listId
+  linkAndAdd(code: string, format: string, name: string, state: ItemState, toListId: string | null = null) {
+    const id = toListId ?? this.listId
     if (!id) return
     void (async () => {
       await this.repo.linkBarcode(code, format, name)

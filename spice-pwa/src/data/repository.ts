@@ -170,8 +170,21 @@ export class Repository {
   }
 
   observeListItems(listId: string): Query<ItemView[]> {
+    return this.itemViews(async (t) => t.items.allInList(listId))
+  }
+
+  /** Items on every list, yours and shared with you, for the All lists view. */
+  observeAllListItems(): Query<ItemView[]> {
+    return this.itemViews(async (t) => {
+      const live = new Set((await t.lists.all()).map((l) => l.id))
+      return (await t.items.allInState('BUY')).concat(await t.items.allInState('CART'), await t.items.allInState('NEXT'))
+        .filter((i) => live.has(i.listId))
+    })
+  }
+
+  private itemViews(source: (t: Daos) => Promise<Item[]>): Query<ItemView[]> {
     return this.query([], async (t) => {
-      const its = await t.items.allInList(listId)
+      const its = await source(t)
       const cats = await t.categories.all()
       const cat = await t.catalog.all()
       const resolve = this.categoryResolver(cats, cat)
@@ -415,6 +428,13 @@ export class Repository {
   async moveItemsToList(ids: Iterable<string>, listId: string, state: ItemState): Promise<void> {
     await this.tx(async (t) => {
       for (const id of ids) await this.moveItemIn(t, id, state, listId)
+    })
+  }
+
+  /** Move items to `state`, each staying on its own list (selection in the All lists view). */
+  async moveItemsInPlace(ids: Iterable<string>, state: ItemState): Promise<void> {
+    await this.tx(async (t) => {
+      for (const id of ids) await this.moveItemIn(t, id, state, null)
     })
   }
 

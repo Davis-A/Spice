@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { BundleRow, ItemView } from '../../data/repository'
 import type { ItemState } from '../../data/entities'
 import { Units, displayName } from '../../data/entities'
-import type { Settings } from '../../data/settings'
+import { ALL_LISTS, type Settings } from '../../data/settings'
+import type { ShoppingList } from '../../data/entities'
 import { useObservable } from '../common/hooks'
 import { useBackHandler } from '../common/back'
 import { Brand, selectionBar, statusBar, toolbar, useSp, useTheme } from '../theme'
@@ -70,7 +71,10 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   const selection = useObservable(vm.selection)
   const buyCounts = useObservable(vm.buyCounts)
   const syncOn = useObservable(vm.syncOn)
+  const allView = useObservable(vm.allView)
   const listsById = useObservable(vm.listsById)
+  // "Add to which list?" in the All lists view: what to do with the list chosen.
+  const [chooseList, setChooseList] = useState<((l: ShoppingList) => void) | null>(null)
   const { colors } = useTheme()
 
   const tabs = useMemo(() => (settings.nextTimeEnabled ? [NEXT, BUY, CART] : [BUY, CART]), [settings.nextTimeEnabled])
@@ -89,7 +93,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   const [addOpen, setAddOpen] = useState(false)
   const [addText, setAddText] = useState('')
   const [pendingBarcode, setPendingBarcode] = useState<PendingBarcode | null>(null)
-  const [bundleDialog, setBundleDialog] = useState<{ s: Extract<Suggestion, { kind: 'bundle' }>; rows: BundleRow[]; checked: boolean[] } | null>(null)
+  const [bundleDialog, setBundleDialog] = useState<{ s: Extract<Suggestion, { kind: 'bundle' }>; rows: BundleRow[]; checked: boolean[]; listId: string | null } | null>(null)
   const [removeCatalog, setRemoveCatalog] = useState<Extract<Suggestion, { kind: 'catalog' }> | null>(null)
   const [showSort, setShowSort] = useState(false)
   const [showNewList, setShowNewList] = useState(false)
@@ -120,16 +124,39 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
     return () => { off(); clearTimeout(timer) }
   }, [])
 
+  /**
+   * Runs `action` with the list to add to: the one being shown, or in the All lists view the list the person picks
+   * (straight away if only one list can take new items).
+   */
+  const inList = (action: (listId: string | null) => void) => {
+    if (!vm.allView.get()) return action(null)
+    const writable = vm.writableLists()
+    if (writable.length === 1) action(writable[0].id)
+    else if (writable.length > 1) setChooseList(() => (l: ShoppingList) => action(l.id))
+  }
+
   // Barcode result from the scanner.
   useEffect(() => {
     if (!scanResult) return
     void (async () => {
-      const known = await vm.scanned(scanResult.code, 'BUY')
-      if (known == null) {
-        setPendingBarcode(scanResult)
-        setAddText('')
-        setAddOpen(true)
-      } else closeAdd()
+      if (vm.allView.get()) {
+        const name = await vm.lookup(scanResult.code)
+        if (name == null) {
+          setPendingBarcode(scanResult)
+          setAddText('')
+          setAddOpen(true)
+        } else {
+          closeAdd()
+          inList((lid) => vm.addName(name, 'BUY', lid))
+        }
+      } else {
+        const known = await vm.scanned(scanResult.code, 'BUY')
+        if (known == null) {
+          setPendingBarcode(scanResult)
+          setAddText('')
+          setAddOpen(true)
+        } else closeAdd()
+      }
       onScanConsumed()
     })()
   }, [scanResult])
@@ -138,26 +165,32 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
 
   const pick = (s: Suggestion, keepOpen: boolean) => {
     if (s.kind === 'bundle') {
-      void vm.bundleRows(s).then((rows) => setBundleDialog({ s, rows, checked: rows.map(() => s.bundleId != null) }))
+      inList((listId) => void vm.bundleRows(s).then((rows) => setBundleDialog({ s, rows, checked: rows.map(() => s.bundleId != null), listId })))
       return
     }
-    if (pendingBarcode) vm.linkAndAdd(pendingBarcode.code, pendingBarcode.format, s.title, 'BUY')
-    else vm.addName(s.title, 'BUY')
-    if (keepOpen || settings.keepDropdownOpen) {
-      setAddText('')
-      setPendingBarcode(null)
-    } else closeAdd()
+    const pb = pendingBarcode
+    inList((lid) => {
+      if (pb) vm.linkAndAdd(pb.code, pb.format, s.title, 'BUY', lid)
+      else vm.addName(s.title, 'BUY', lid)
+      if (keepOpen || settings.keepDropdownOpen) {
+        setAddText('')
+        setPendingBarcode(null)
+      } else closeAdd()
+    })
   }
 
   const submit = () => {
     const t = addText.trim()
     if (!t) { closeAdd(); return }
-    if (pendingBarcode) vm.linkAndAdd(pendingBarcode.code, pendingBarcode.format, t, 'BUY')
-    else vm.addTyped(t, 'BUY')
-    if (settings.keepDropdownOpen) {
-      setAddText('')
-      setPendingBarcode(null)
-    } else closeAdd()
+    const pb = pendingBarcode
+    inList((lid) => {
+      if (pb) vm.linkAndAdd(pb.code, pb.format, t, 'BUY', lid)
+      else vm.addTyped(t, 'BUY', lid)
+      if (settings.keepDropdownOpen) {
+        setAddText('')
+        setPendingBarcode(null)
+      } else closeAdd()
+    })
   }
 
   useBackHandler(active && addOpen, closeAdd)
@@ -169,8 +202,8 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
     [addOpen, addText, catalog, pendingBarcode],
   )
   const tabItems = (t: Tab) => items.filter((i) => i.item.state === t.state)
-  // No adding to a list shared with you read-only.
-  const canAdd = current?.canWrite !== false
+  // No adding to a list shared with you read-only (in All lists, as long as some list takes new items).
+  const canAdd = allView ? lists.some((l) => l.canWrite) : current?.canWrite !== false
   const fabVisible = addOpen || selection.size > 0 || (tab.id === 'BUY' && canAdd)
   const fabMode: FabMode = selection.size > 0 && !addOpen ? 'SELECT_ALL' : !addOpen ? 'ADD' : !addText.trim() ? 'CLEAR' : 'CONFIRM'
   const lift = snack && !addOpen ? 48 : 0
@@ -181,8 +214,8 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
         <MainTopBar
           tab={tab} tabs={tabs} page={page}
           counts={new Map(tabs.map((t) => [t.id, tabItems(t).length]))}
-          listName={current ? displayName(current) : ''}
-          lists={lists.map((l) => [l.id, displayName(l)] as [string, string])} currentListId={current?.id ?? null}
+          listName={allView ? 'All lists' : current ? displayName(current) : ''}
+          lists={lists.map((l) => [l.id, displayName(l)] as [string, string])} currentListId={allView ? ALL_LISTS : current?.id ?? null}
           buyCounts={buyCounts}
           selectionCount={selection.size}
           allSelected={selection.size > 0 && tabItems(tab).every((i) => selection.has(i.item.id))}
@@ -190,7 +223,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
           onTab={(i) => scrollToPage(i, true)}
           onSwitchList={(id) => { vm.switchList(id); scrollToPage(tabs.indexOf(BUY), false) }}
           onNewList={() => setShowNewList(true)}
-          onSend={() => share(`Shopping list: ${current?.name ?? ''}`, vm.shareText())}
+          onSend={() => share(`Shopping list: ${current?.name ?? 'All lists'}`, vm.shareText())}
           onSort={() => setShowSort(true)}
           onClearSelection={() => vm.clearSelection()}
           onMoveSelection={() => setShowMove(true)}
@@ -203,10 +236,12 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
         }}>
           {tabs.map((t) => (
             <div key={t.id} class="pager-page">
-              <TabPage tab={t} items={tabItems(t)} settings={settings} selection={selection}
-                // No dragging in a list you can't edit.
-                reorderable={current?.canWrite !== false}
+              <TabPage tab={t} items={tabItems(t)} settings={settings} selection={selection} allView={allView}
+                // Manual order is per list, so there's no dragging in All lists, nor in a list you can't edit.
+                reorderable={!allView && current?.canWrite !== false}
                 canWrite={(iv) => listsById.get(iv.item.listId)?.canWrite ?? true}
+                // "Family, Bob's" for a shared list (it already sits in brackets after the name).
+                listName={(iv) => { const l = listsById.get(iv.item.listId); return l ? (l.ownerName ? `${l.name}, ${l.ownerName}'s` : l.name) : null }}
                 pull={syncOn ? { refreshing, onRefresh: async () => { setRefreshing(true); await vm.refresh(); setRefreshing(false) } } : null}
                 onSwipe={(iv, dir) => vm.swipe(iv, swipeOutcome(t, dir, settings))}
                 onOpen={(iv) => (selection.size > 0 ? vm.toggleSelect(iv.item.id) : onNavigate({ kind: 'editItem', id: iv.item.id }))}
@@ -258,13 +293,13 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
           buttons={<>
             <TextButton onClick={() => {
               const b = bundleDialog
-              vm.addBundle(b.s, b.rows.filter((_, i) => b.checked[i]))
+              vm.addBundle(b.s, b.rows.filter((_, i) => b.checked[i]), b.listId)
               setBundleDialog(null)
               closeAdd()
             }}>Add selected</TextButton>
             <TextButton onClick={async () => {
               const b = bundleDialog
-              const cov = await Promise.all(b.rows.map((r) => vm.covered(r)))
+              const cov = await Promise.all(b.rows.map((r) => vm.covered(r, b.listId)))
               setBundleDialog((x) => x && { ...x, checked: x.checked.map((c, i) => (cov[i] ? false : c)) })
             }}>Untick items already on the list</TextButton>
           </>} />
@@ -303,6 +338,11 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
           validate={async (n) => (!n.trim() ? 'Give it a name' : (await vm.bundleNameTaken(n)) ? 'That name is already used' : null)}
           onDismiss={() => setNewBundleFromSel(false)} onConfirm={(n) => { vm.bundleFromSelected(n); setNewBundleFromSel(false) }} />
       )}
+      {chooseList && (
+        <SingleChoiceDialog title="Add to which list?" options={vm.writableLists()} selected={null} label={(l) => displayName(l)}
+          onDismiss={() => setChooseList(null)}
+          onSelect={(l) => { const then = chooseList; setChooseList(null); then(l) }} />
+      )}
       {confirmDelete && (
         <ConfirmDialog title="Delete?" confirmLabel="Confirm" destructive onDismiss={() => setConfirmDelete(false)}
           onConfirm={() => { vm.deleteSelected(); setConfirmDelete(false) }} />
@@ -323,13 +363,15 @@ export async function share(_title: string, body: string) {
 
 // ------------------------------------------------------------------ tab pages
 
-function TabPage({ tab, items, settings, selection, reorderable, canWrite, pull, onSwipe, onOpen, onLongPress, onReorder }: {
+function TabPage({ tab, items, settings, selection, allView, reorderable, canWrite, listName, pull, onSwipe, onOpen, onLongPress, onReorder }: {
   tab: Tab
   items: ItemView[]
   settings: Settings
   selection: Set<string>
+  allView: boolean
   reorderable: boolean
   canWrite: (iv: ItemView) => boolean
+  listName: (iv: ItemView) => string | null
   pull: { refreshing: boolean; onRefresh: () => Promise<void> } | null
   onSwipe: (iv: ItemView, dir: SwipeDir) => void
   onOpen: (iv: ItemView) => void
@@ -373,13 +415,15 @@ function TabPage({ tab, items, settings, selection, reorderable, canWrite, pull,
     const iv = r.value
     const i = iv.item
     const writable = canWrite(iv)
+    // In All lists, which list it's on; then its bundle.
+    const extra = [allView ? listName(iv) : null, settings.showBundleName ? i.bundleName : null].filter(Boolean).join(' · ') || null
     return (
       <div style={{ boxShadow: dragging ? '0 8px 16px rgba(0,0,0,0.3)' : undefined, position: 'relative', zIndex: dragging ? 5 : undefined }}>
         <SwipeRow left={left} right={right} enabled={selection.size === 0 && !dragging && writable}
           handle={(h) => { if (h) handles.current.set(i.id, h); else handles.current.delete(i.id) }}
           onSwiped={(dir) => onSwipe(iv, dir)}>
           <ItemRowContent originKey={i.id} title={iv.name}
-            extra={settings.showBundleName ? i.bundleName : null}
+            extra={extra}
             subtitle={itemSubtitle(Units.describe(i.amount, i.unit), i.notes)}
             color={categoryColor(iv.category.colorIndex)}
             selected={selection.has(i.id)}
@@ -591,8 +635,9 @@ function ListDropdown({ anchor, onDismiss, lists, currentListId, buyCounts, onSw
   return (
     <DropdownMenu anchor={anchor} onDismiss={onDismiss} alignEnd={false}>
       <div style={{ width: '260px' }}>
-        {lists.map(([id, name]) => {
-          const n = buyCounts.get(id) ?? 0
+        {/* All lists first, then each list. */}
+        {([[ALL_LISTS, 'All lists'], ...lists] as [string, string][]).map(([id, name]) => {
+          const n = id === ALL_LISTS ? lists.reduce((sum, [lid]) => sum + (buyCounts.get(lid) ?? 0), 0) : buyCounts.get(id) ?? 0
           return (
             <div class="rp" onClick={() => { onDismiss(); onSwitch(id) }} style={{ height: '52px', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
               <div style={{ width: '3px', alignSelf: 'stretch', background: id === currentListId ? Brand.FabAdd : 'transparent' }} />

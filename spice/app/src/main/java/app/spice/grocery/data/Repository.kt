@@ -118,8 +118,13 @@ class Repository(
         return { key -> byKey[key] ?: uncategorized }
     }
 
-    fun observeListItems(listId: String): Flow<List<ItemView>> =
-        combine(items.observeList(listId), categories.observe(), catalog.observe()) { its, cats, cat ->
+    fun observeListItems(listId: String): Flow<List<ItemView>> = itemViews(items.observeList(listId))
+
+    /** Items on every list, yours and shared with you, for the All lists view. */
+    fun observeAllListItems(): Flow<List<ItemView>> = itemViews(items.observeAllLists())
+
+    private fun itemViews(source: Flow<List<Item>>): Flow<List<ItemView>> =
+        combine(source, categories.observe(), catalog.observe()) { its, cats, cat ->
             val resolve = categoryResolver(cats, cat)
             val spelling = cat.associate { it.nameKey to it.name }
             its.map { ItemView(it, resolve(it.nameKey), spelling[it.nameKey] ?: it.name) }
@@ -296,6 +301,11 @@ class Repository(
 
     suspend fun moveItemsToList(ids: Collection<String>, listId: String, state: ItemState) = tx {
         ids.forEach { moveItem(it, state, listId) }
+    }
+
+    /** Move items to [state], each staying on its own list (selection in the All lists view). */
+    suspend fun moveItemsInPlace(ids: Collection<String>, state: ItemState) = tx {
+        ids.forEach { moveItem(it, state) }
     }
 
     // ---------------------------------------------------------------- end-of-trip sweep

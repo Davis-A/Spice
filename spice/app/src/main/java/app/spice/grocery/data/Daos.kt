@@ -86,6 +86,10 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE deleted = 0 AND listId = :listId")
     fun observeList(listId: String): Flow<List<Item>>
 
+    /** Items on every live list (the All lists view). */
+    @Query("SELECT items.* FROM items JOIN lists ON lists.id = items.listId WHERE items.deleted = 0 AND lists.deleted = 0")
+    fun observeAllLists(): Flow<List<Item>>
+
     @Query("SELECT * FROM items WHERE deleted = 0 AND listId = :listId AND state = :state")
     suspend fun inState(listId: String, state: ItemState): List<Item>
 
