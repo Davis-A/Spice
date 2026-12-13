@@ -15,6 +15,7 @@ Config is read from --config, else ./spice-server.toml if present (see spice-ser
   invite --group [--uses N]      an invite anyone can use, each getting their own account (default 100 uses)
   invite --user USERNAME         sign another phone into an existing account
   invite --user USERNAME --revoke  a replacement phone: signs out all their devices now
+         [--pwa]                 on any invite: link straight to the web app (needs web_app_url)
          [--uses N] [--days D]   on any invite: how many uses (default 1) and days until it expires
   invites                        list invites
   uninvite ID                    cancel an invite
@@ -105,7 +106,12 @@ fn run(cfg: &Config, args: &[String]) -> Result<(), String> {
             }
             let rt = tokio::runtime::Runtime::new().map_err(|x| x.to_string())?;
             rt.block_on(async move {
-                let state = http::AppState::configured(conn, cfg.public_url.clone(), cfg.invite_expire_days);
+                let state = http::AppState::configured(
+                    conn,
+                    cfg.public_url.clone(),
+                    cfg.invite_expire_days,
+                    cfg.web_app_url.clone(),
+                );
                 // Purge 90-day-old tombstones once a day.
                 let st = state.clone();
                 tokio::spawn(async move {
@@ -176,8 +182,16 @@ fn run(cfg: &Config, args: &[String]) -> Result<(), String> {
                 (Some((id, _)), true) => invite::sign_out_all(&conn, id).map_err(e)?,
                 _ => 0,
             };
+            let pwa = args.iter().any(|a| a == "--pwa");
+            let web = cfg.web_app_url.clone();
+            if pwa && web.is_none() {
+                return Err("--pwa needs web_app_url in spice-server.toml: where the web app is hosted".into());
+            }
             let code = invite::create(&conn, &inv).map_err(e)?;
-            let link = invite::link(&url, &code, inv.is_group());
+            let link = match (&web, pwa) {
+                (Some(w), true) => invite::web_link(w, &url, &code, inv.is_group()),
+                _ => invite::share_link(&url, &code, inv.is_group()),
+            };
             let who = match (&existing, &name) {
                 (Some((_, u)), _) if revoke => format!("a replacement phone for {u}"),
                 (Some((_, u)), _) => format!("another phone for {u}"),
@@ -190,7 +204,17 @@ fn run(cfg: &Config, args: &[String]) -> Result<(), String> {
             }
             println!();
             print!("{}", invite::terminal_qr(&link));
-            println!("\nScan it in Spice (Settings → Sync → Sign in), or send them this link:\n\n  {link}\n");
+            if pwa {
+                println!(
+                    "\nScan it with the phone's camera to open Spice for the web, or send them this link:\n\n  {link}\n"
+                );
+            } else {
+                println!("\nScan it with the phone's camera or in Spice, or send them this link:\n\n  {link}\n");
+                println!(
+                    "It opens a page offering the Spice app{}.",
+                    if web.is_some() { " or Spice for the web" } else { "" }
+                );
+            }
             println!("Or enter by hand:\n  Server: {url}\n  Code:   {code}\n");
             Ok(())
         }

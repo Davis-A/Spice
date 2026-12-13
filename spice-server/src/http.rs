@@ -58,6 +58,8 @@ pub struct Inner {
     pub public_url: Option<String>,
     /// How long people invites made in the app last (the config's invites.expire_days).
     pub invite_days: i64,
+    /// Where the web app is hosted (the config's web_app_url), for the invite page.
+    pub web_app_url: Option<String>,
     streams: Mutex<HashMap<String, usize>>,
     joins: Semaphore,
     failed_joins: Mutex<(u64, u64)>,
@@ -83,16 +85,22 @@ impl AppState {
     }
 
     pub fn with_public_url(conn: Connection, public_url: Option<String>) -> Self {
-        Self::configured(conn, public_url, 7)
+        Self::configured(conn, public_url, 7, None)
     }
 
-    pub fn configured(conn: Connection, public_url: Option<String>, invite_days: i64) -> Self {
+    pub fn configured(
+        conn: Connection,
+        public_url: Option<String>,
+        invite_days: i64,
+        web_app_url: Option<String>,
+    ) -> Self {
         let (tx, _) = broadcast::channel(256);
         AppState(Arc::new(Inner {
             db: Mutex::new(conn),
             push: tx,
             public_url,
             invite_days,
+            web_app_url,
             streams: Mutex::new(HashMap::new()),
             joins: Semaphore::new(4),
             failed_joins: Mutex::new((0, 0)),
@@ -117,11 +125,32 @@ pub fn router(state: AppState) -> Router {
         .route("/.well-known/jmap", get(session))
         .route("/jmap", post(api))
         .route("/eventsource", get(eventsource))
-        .route("/join", post(join).layer(DefaultBodyLimit::max(4096)))
+        .route("/join", get(join_page).post(join).layer(DefaultBodyLimit::max(4096)))
         .route("/invite", post(self_invite).layer(DefaultBodyLimit::max(4096)))
         .route("/health", get(health))
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
+        .layer(axum::middleware::from_fn(cors))
         .with_state(state)
+}
+
+/// CORS, so the web app (spice-pwa) can be served from anywhere, GitHub Pages included. Any origin is allowed:
+/// auth is a bearer token the page must already hold, never a cookie, so another site gains nothing it couldn't
+/// do with curl. Preflights are answered here, before routing.
+async fn cors(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let headers = [
+        (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+        (header::ACCESS_CONTROL_ALLOW_HEADERS, "authorization, content-type, accept, last-event-id"),
+        (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, OPTIONS"),
+        (header::ACCESS_CONTROL_MAX_AGE, "86400"),
+    ];
+    if req.method() == axum::http::Method::OPTIONS {
+        return (StatusCode::NO_CONTENT, headers).into_response();
+    }
+    let mut resp = next.run(req).await;
+    for (k, v) in headers {
+        resp.headers_mut().insert(k, axum::http::HeaderValue::from_static(v));
+    }
+    resp
 }
 
 pub struct Auth {
@@ -318,8 +347,13 @@ fn summarise(req: &Value, resp: &Value) -> String {
                 rejected += len(&v["notCreated"]) + len(&v["notUpdated"]) + len(&v["notDestroyed"]);
             }
             Some("changes") => received += len(&v["created"]) + len(&v["updated"]) + len(&v["destroyed"]),
-            // A /get without ids is a full download (a first sync, or catching up after a reset).
-            Some("get") if asked.is_some_and(|a| a.get("ids").is_none_or(Value::is_null)) => fetched += len(&v["list"]),
+            // A /get without ids (and not taking them from an earlier /changes) is a full download: a first sync, or
+            // catching up after a reset.
+            Some("get")
+                if asked.is_some_and(|a| a.get("ids").is_none_or(Value::is_null) && a.get("#ids").is_none()) =>
+            {
+                fetched += len(&v["list"])
+            }
             _ => {}
         }
     }
@@ -609,6 +643,71 @@ impl InviteLimit {
         *n += 1;
         *n <= Self::PER_HOUR
     }
+}
+
+/// `GET /join?code=…[&group=1]`: the page a shared invite link opens. It offers the Android app (a spice:// link)
+/// and, when web_app_url is set, the web app with the invite filled in, plus the details for typing in by hand.
+/// Nothing is redeemed here: the app does that with POST /join.
+async fn join_page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    let code = q.get("code").map(String::as_str).unwrap_or_default();
+    if !crate::invite::looks_like_code(code) {
+        return (StatusCode::BAD_REQUEST, "This invite link is incomplete. Ask for a new one.").into_response();
+    }
+    let group = q.get("group").is_some_and(|g| g == "1");
+    let base = base_url(&state, &headers);
+    let app = crate::invite::link(&base, code, group);
+    let web = state.0.web_app_url.as_deref().map(|w| crate::invite::web_link(w, &base, code, group));
+    // Everything put into the page is a URL built from checked parts or the code (letters, digits, dashes);
+    // escape anyway.
+    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+    let web_button = web.map(|w| format!(r##"<a class="btn alt" href="{}">Open in Spice for the web</a>
+<p class="small">For phones that can't install the app: it opens in the browser, and you can add it to your home screen from there.</p>"##, esc(&w))).unwrap_or_default();
+    let html = format!(
+        r##"<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0D5D56"><title>Join Spice</title>
+<style>
+body {{ margin: 0; font-family: Roboto, system-ui, sans-serif; background: #F4F6F6; color: #1E2324; }}
+header {{ background: #117C73; color: #fff; padding: 28px 24px 22px; }}
+h1 {{ margin: 0; font-size: 26px; font-weight: 500; }}
+header p {{ margin: 6px 0 0; opacity: .85; }}
+main {{ max-width: 480px; margin: 0 auto; padding: 24px; }}
+.btn {{ display: block; text-align: center; text-decoration: none; background: #117C73; color: #fff; padding: 14px; border-radius: 12px; font-weight: 500; font-size: 16px; margin: 16px 0 6px; }}
+.btn.alt {{ background: #fff; color: #117C73; border: 1px solid #117C73; }}
+.small {{ font-size: 13px; color: #5F6A6C; margin: 0 0 8px; }}
+.card {{ background: #fff; border-radius: 12px; padding: 16px; margin-top: 24px; }}
+code {{ font-size: 15px; word-break: break-all; }}
+@media (prefers-color-scheme: dark) {{
+  body {{ background: #3F535C; color: #EEF0F0; }} header {{ background: #1E5C57; }}
+  .card, .btn.alt {{ background: #34434A; }} .btn.alt {{ color: #56B8AD; border-color: #56B8AD; }} .small {{ color: #B7C0C0; }}
+}}
+</style></head><body>
+<header><h1>You're invited to Spice</h1><p>A shared shopping list, synced with {host}.</p></header>
+<main>
+<a class="btn" href="{app}">Open in the Spice app</a>
+<p class="small">If you have the Android app installed.</p>
+{web_button}
+<div class="card"><p class="small">Or in Spice: Settings → Sync → Sign in to sync → Enter details</p>
+<p>Server<br><code>{base}</code></p><p>Code<br><code>{code}</code></p></div>
+</main></body></html>"##,
+        host = esc(base.trim_start_matches("https://").trim_start_matches("http://")),
+        app = esc(&app),
+        base = esc(&base),
+        code = esc(code)
+    );
+    (
+        [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+            (header::HeaderName::from_static("referrer-policy"), "no-referrer"),
+        ],
+        html,
+    )
+        .into_response()
 }
 
 /// At most one log line a minute about wrong invite codes, with a count.

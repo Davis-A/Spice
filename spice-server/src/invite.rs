@@ -263,10 +263,30 @@ pub fn redeem(
     Ok(Ok(Joined { user_id, username, display_name, token, revoked, invite_id, device, new_account, made_by }))
 }
 
-/// `group=1` tells the app to ask for the joiner's name up front.
+/// The Android app's own link, `spice://join?server=…&code=…`. `group=1` tells the app to ask for the joiner's name
+/// up front.
 pub fn link(public_url: &str, code: &str, group: bool) -> String {
     let g = if group { "&group=1" } else { "" };
     format!("spice://join?server={}&code={}{g}", percent_encode(public_url), code)
+}
+
+/// The link to share: `https://<server>/join?code=…`. It opens this server's invite page (any browser, any phone
+/// camera), which offers the Android app and the web app; both apps also read it directly when scanned.
+pub fn share_link(public_url: &str, code: &str, group: bool) -> String {
+    let g = if group { "&group=1" } else { "" };
+    format!("{}/join?code={}{g}", public_url.trim_end_matches('/'), percent_encode(code))
+}
+
+/// The web app with the invite filled in: `<web_app_url>?server=…&code=…[&group=1]`.
+pub fn web_link(web_app_url: &str, public_url: &str, code: &str, group: bool) -> String {
+    let sep = if web_app_url.contains('?') { '&' } else { '?' };
+    let g = if group { "&group=1" } else { "" };
+    format!("{web_app_url}{sep}server={}&code={}{g}", percent_encode(public_url), percent_encode(code))
+}
+
+/// A code as it may appear in a link or page: only the invite alphabet and dashes.
+pub fn looks_like_code(code: &str) -> bool {
+    !code.is_empty() && code.len() <= 40 && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
 fn percent_encode(s: &str) -> String {
@@ -334,6 +354,22 @@ pub fn username_for(conn: &Connection, name: &str, reserve_pending: bool) -> rus
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links() {
+        assert_eq!(share_link("https://s.example/", "AB-CD", false), "https://s.example/join?code=AB-CD");
+        assert_eq!(share_link("https://s.example", "AB-CD", true), "https://s.example/join?code=AB-CD&group=1");
+        assert_eq!(
+            web_link("https://me.github.io/Spice/", "https://s.example", "AB-CD", false),
+            "https://me.github.io/Spice/?server=https%3A%2F%2Fs.example&code=AB-CD"
+        );
+        assert_eq!(
+            web_link("https://w.example/?a=1", "https://s", "X", true),
+            "https://w.example/?a=1&server=https%3A%2F%2Fs&code=X&group=1"
+        );
+        assert!(looks_like_code("ABCD-EFGH"));
+        assert!(!looks_like_code("<b>") && !looks_like_code(""));
+    }
 
     #[test]
     fn codes() {

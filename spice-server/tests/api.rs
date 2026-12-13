@@ -1076,3 +1076,81 @@ async fn app_invites_close_the_back_doors() {
     let n: i64 = db.query_row("SELECT COUNT(*) FROM invites WHERE user_id = ?", [&d.id], |r| r.get(0)).unwrap();
     assert_eq!(n, 1);
 }
+
+/// CORS: the web app can call the server from another origin.
+#[tokio::test]
+async fn cors_for_the_web_app() {
+    let t = T::new();
+    let a = t.user("alice");
+    let req = Request::builder()
+        .method("OPTIONS")
+        .uri("/jmap")
+        .header("origin", "https://example.github.io")
+        .header("access-control-request-method", "POST")
+        .header("access-control-request-headers", "authorization, content-type")
+        .body(Body::empty())
+        .unwrap();
+    let resp = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status().as_u16(), 204);
+    assert_eq!(resp.headers()["access-control-allow-origin"], "*");
+    assert!(resp.headers()["access-control-allow-headers"].to_str().unwrap().contains("authorization"));
+    let req = Request::builder()
+        .uri("/.well-known/jmap")
+        .header("authorization", format!("Bearer {}", a.token))
+        .header("origin", "https://example.github.io")
+        .body(Body::empty())
+        .unwrap();
+    let resp = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status().as_u16(), 200);
+    assert_eq!(resp.headers()["access-control-allow-origin"], "*");
+    // Errors carry it too, so the page can read them.
+    let req = Request::builder().uri("/.well-known/jmap").body(Body::empty()).unwrap();
+    let resp = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status().as_u16(), 401);
+    assert_eq!(resp.headers()["access-control-allow-origin"], "*");
+}
+
+/// GET /join: the page a shared invite link opens, offering the app and (when configured) the web app.
+#[tokio::test]
+async fn invite_page_offers_the_app_and_the_web_app() {
+    let get = |app: Router, uri: &'static str| async move {
+        let resp = app
+            .oneshot(Request::builder().uri(uri).header("host", "spice.test").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = resp.status().as_u16();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        (status, String::from_utf8(bytes.to_vec()).unwrap())
+    };
+    let plain = http::router(http::AppState::with_public_url(
+        db::open_in_memory().unwrap(),
+        Some("https://spice.example.net".into()),
+    ));
+    let (status, page) = get(plain.clone(), "/join?code=ABCD-EFGH-JKLM-NPQR-STUV").await;
+    assert_eq!(status, 200);
+    assert!(
+        page.contains("spice://join?server=https%3A%2F%2Fspice.example.net&amp;code=ABCD-EFGH-JKLM-NPQR-STUV"),
+        "{page}"
+    );
+    assert!(!page.contains("Spice for the web"), "no web app configured");
+    let (status, _) = get(plain.clone(), "/join?code=%3Cscript%3E").await;
+    assert_eq!(status, 400, "codes are checked before they go anywhere near the page");
+    let (status, _) = get(plain, "/join").await;
+    assert_eq!(status, 400);
+
+    let web = http::router(http::AppState::configured(
+        db::open_in_memory().unwrap(),
+        Some("https://spice.example.net".into()),
+        7,
+        Some("https://me.github.io/Spice/".into()),
+    ));
+    let (_, page) = get(web, "/join?code=ABCD-EFGH&group=1").await;
+    assert!(page.contains("Open in Spice for the web"));
+    assert!(
+        page.contains(
+            "https://me.github.io/Spice/?server=https%3A%2F%2Fspice.example.net&amp;code=ABCD-EFGH&amp;group=1"
+        ),
+        "{page}"
+    );
+    assert!(page.contains("spice://join?server=https%3A%2F%2Fspice.example.net&amp;code=ABCD-EFGH&amp;group=1"));
+}

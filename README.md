@@ -17,6 +17,7 @@ A shopping list app for Android, with an optional self-hosted sync server for yo
 | Folder | What |
 |---|---|
 | [`spice/`](spice/) | the Android app (Kotlin, Jetpack Compose) |
+| [`spice-pwa/`](spice-pwa/) | the same app for the web, installable from Chrome (Preact, TypeScript), for phones that can't install the Android app |
 | [`spice-server/`](spice-server/) | the sync server (Rust, SQLite), with a Dockerfile and compose file |
 | [`SYNC.md`](SYNC.md) | how sync works: the protocol, invites, sharing and conflict rules |
 
@@ -24,6 +25,10 @@ A shopping list app for Android, with an optional self-hosted sync server for yo
 
 App: open `spice/` in Android Studio, or run `./gradlew :app:installDebug` from it. See
 [`spice/README.md`](spice/README.md).
+
+Web app: `cd spice-pwa && npm install && npm run build`, then serve `dist/` from any static host over https. Or
+run the manual **Web app** GitHub Action, which publishes it with GitHub Pages. See
+[`spice-pwa/README.md`](spice-pwa/README.md).
 
 Server:
 
@@ -38,10 +43,11 @@ See [`spice-server/README.md`](spice-server/README.md) for running it without co
 
 ## Licence
 
-The two halves are licensed separately:
+The apps and the server are licensed separately:
 
-* The Android app ([`spice/`](spice/)) is licensed under the **GNU General Public License, version 2 or (at your
-  option) any later version** (GPL-2.0-or-later). See [`spice/LICENSE`](spice/LICENSE).
+* The Android app ([`spice/`](spice/)) and the web app ([`spice-pwa/`](spice-pwa/)) are licensed under the **GNU
+  General Public License, version 2 or (at your option) any later version** (GPL-2.0-or-later). See [`spice/LICENSE`](spice/LICENSE) and
+  [`spice-pwa/LICENSE`](spice-pwa/LICENSE).
 * The server ([`spice-server/`](spice-server/)) is licensed under the **GNU Affero General Public License,
   version 3 or (at your option) any later version** (AGPL-3.0-or-later). See
   [`spice-server/LICENSE`](spice-server/LICENSE). If you run a modified server for other people, the AGPL asks

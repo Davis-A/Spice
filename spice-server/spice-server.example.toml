@@ -3,6 +3,10 @@
 # The address phones use to reach this server. It goes into invite links and QR codes.
 public_url = "https://spice.example.net"
 
+# Optional: where the web app (spice-pwa) is hosted, for phones that can't install the Android app. Invite pages
+# offer it, and `spice-server invite --pwa` links straight to it.
+# web_app_url = "https://you.github.io/Spice/"
+
 # Where to listen. Put a TLS proxy (Caddy, nginx, `tailscale serve`) in front of it.
 listen = "127.0.0.1:8787"
 

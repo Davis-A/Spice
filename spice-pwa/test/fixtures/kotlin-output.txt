@@ -1,0 +1,377 @@
+# Output of the Kotlin Seed/FractionalIndex/Units code (Hlc.kt, FractionalIndex.kt, Seed.kt, Units from Entities.kt),
+# compiled and run on the JVM. Used by test/kotlinParity.test.ts.
+MAIN 486195ed-099f-5b38-aebc-f03ec0aa6457
+UNCAT 1795a218-f79e-5f33-9e4e-888ca056d37b
+CAT 1795a218-f79e-5f33-9e4e-888ca056d37b|Uncategorised|0
+CAT b9897d1d-fd1a-5189-837c-fb1996385cd5|Fruit & Veg|1
+CAT 25a1de3b-d6c8-53b2-91ad-7fcd68e170b7|Bakery|2
+CAT c83974a2-3e61-5f9b-b8cd-c433c52d85da|Meat & Seafood|6
+CAT 5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2|Fridge & Freezer|7
+CAT 8ec21d8d-186a-5151-a08b-0fce4cec62ae|Cooking & Baking|3
+CAT 79c43820-1285-5e81-9e15-8fe5f95f3e17|Tins & Packets|4
+CAT 07e37858-d0fb-58fd-a13c-95ddb9b2b3d9|Munchies|5
+CAT de3362ef-e136-5977-b788-25029d1d63d9|Drinks|18
+CAT 3b0fa37f-db99-5094-9710-251804bd272e|Household|8
+CAT a58bf429-9ff3-5677-9674-3193e5380cc1|Health & Beauty|16
+CAT d789b966-23fc-5ce6-963a-0e835f630e7c|Baby & Pets|13
+ITEM ccf412eb-c691-595c-815f-e28c3f7841fa|Apples|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 10d891d1-52bc-5e61-8e5e-130b8db6014d|Apricots|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM de953167-dc80-5425-9ee3-9aecede0ad71|Asparagus|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 459d7f71-d1ad-5fc0-9482-7a3368a5195a|Avocados|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 6a2f3cd2-0b46-5ba5-9e99-3c812678880f|Baby spinach|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM f7197fe0-14bc-537d-adb0-eee67ccfbfb3|Bananas|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 60b9f54a-90f1-5c5a-b152-08fa86ace6ee|Basil|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 47a0c158-60e5-58e3-8f5b-61fbbb9aef40|Beetroot|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM ac723847-ee77-52a7-a094-89dfc9638f66|Blueberries|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 5e7c6b52-8228-5f31-8a73-0deb2e890570|Bok choy|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 91a81ff5-2f06-5a95-a933-26fc308b6804|Broccoli|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 8ec680f1-58b3-50d5-94d8-081af12ded92|Broccolini|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 128a0772-3c75-5d83-8b2c-199240dcc70e|Brussels sprouts|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 2199d2e8-a116-5b19-bd7a-1b7c6706e71f|Butternut pumpkin|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 8de1d772-67b6-5345-9098-1f4948853afb|Cabbage|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM c7fa3066-4a76-5098-89d3-ac31f7be77b5|Capsicum|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM a427417d-4f82-5a72-ad47-d37c16e354db|Carrots|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 00c7a284-c6ba-5961-9c06-576ee6fcac8f|Cauliflower|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 063941e0-8c4b-5cd5-aae9-b2a6f6d817bd|Celery|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 414d2ceb-6bdb-5493-bd09-a8dc95dc2883|Cherries|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 36c7f5b2-5457-5e02-8f63-cd0e234c9ffb|Cherry tomatoes|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM ed3670fa-ae49-51fc-b2a6-b5258d8756bb|Chillies|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 681d2351-3707-5ff2-a357-8290a0f91a97|Coriander|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM c7c91df2-1af5-5848-a36f-fd366cb29b85|Corn cobs|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 33a26c08-1993-5156-98bf-9665e491b0bf|Cucumbers|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 082d3590-a431-5089-abb3-db5b0d20e0c4|Custard apples|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 62840cbb-6db4-5a88-9867-0ae2afc7e95d|Eggplant|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 346147ed-2871-5937-8475-5894cdc3f939|Figs|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM c2af20aa-e3ca-5612-95ff-ea312732bdca|Garlic|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM f9c315a8-accb-59a4-b751-4c0020951e19|Ginger|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 06fc743c-d412-544d-bb5f-ca5c364b7e6e|Grapes|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM ebe884d9-2829-5100-a5de-8fd1fc833e37|Green beans|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 76d63c5f-a8a9-5cc2-ab14-0b58a734617d|Honeydew melon|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 419e6dec-9eb1-56ce-a4da-1b39953d6f6f|Kale|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 0b388724-e66b-535f-a4b6-79e3eeb59890|Kiwifruit|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 39669902-18d7-5033-98a6-0750d9903293|Leeks|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM f7b12d83-c26f-5c33-8de6-461208acf8db|Lemons|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 71bb9e81-93d3-591c-8b55-409eca10a7db|Lettuce|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM a9ca1763-668c-530d-bcd8-4d226c0440f9|Limes|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 66e2182b-191f-58a2-8b11-fad1aa62f52b|Lychees|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM fc702e19-7ccc-51a3-abc7-8b74a44b29f4|Mandarins|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 3e354684-1a6c-5bea-883c-c0795ff9640b|Mangoes|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 6513949e-53af-5f50-9f70-ae4a29178652|Mint|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM f2c7815c-4a0c-55d8-93aa-492d0f875f12|Mushrooms|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 8c00f88a-ef88-564b-bee1-f516ce6e9c99|Nectarines|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 44dfe20a-191c-5cd3-a71d-8378515d138e|Onions|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM a75bf2df-3566-5351-acfb-610bc337b9d5|Oranges|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 1bb1d8c4-56c2-5c70-a524-a55bc9bce738|Parsley|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 4c92e844-b844-5701-8d76-532e5bb6495f|Parsnips|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 8f4ee67a-b882-5842-a31c-9988cf49c83c|Passionfruit|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 2d3a3799-2379-5c7b-bcf6-9bf74fcc5651|Peaches|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 0bc2bacd-2a58-5b92-af73-9353610a017c|Pears|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM ba1d3256-7dad-5922-ab4a-0db886f95884|Pineapple|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 0e88617a-bfa1-5476-82e1-9311a5245d75|Plums|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM e508c30a-15d4-527f-926f-4ec93f1e0cea|Pomegranate|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM ff63d4cf-a56d-5439-8cc7-7cde5f3ddd37|Potatoes|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 4b2f9128-00fb-5d72-bd92-89d6b3cb0916|Pumpkin|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM d429ed2f-041a-5a1e-b5b8-8ff7b643663e|Radishes|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM c3c17972-d9f6-5ad9-aa67-092e8a876758|Raspberries|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 293d397a-72a5-52a1-be38-4a7cb12b58e7|Red onions|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 25dcfeaf-fa83-5035-bfa2-b6eb16d3ba6e|Rhubarb|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 7ca00c2e-a642-5a23-ab53-e1aba41350a6|Rockmelon|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 5bcb5960-9bef-5903-9e56-179de3339f68|Rocket|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM b124c4ad-a98e-507d-be27-e40882f1c629|Rosemary|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM ad63877a-d024-56f7-adda-7d5d0e994fcd|Salad mix|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM b84b332a-8034-5478-a26b-b9bc74a4f720|Shallots|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 753e6f53-2ff5-555b-bb37-7855cd72d012|Silverbeet|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 0584676b-9635-5b00-8817-de72e019cd5e|Snow peas|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 0b8ddfdd-3b15-5ab3-8a7c-eeb91e07d811|Spring onions|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 3e63a7be-211c-5e90-a685-b5220ac33346|Strawberries|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM f8b6002c-4a47-5f62-8e07-d27fe8471fe7|Swede|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 014b7ff7-c2c6-5c61-bdfb-58d5324c519c|Sweet potato|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 14fb129a-9cc3-5b1a-a769-1a1eccfa59c1|Thyme|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 7ff45c25-7c92-5247-837f-539d5e19fb5d|Tomatoes|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 86a6a400-150d-533d-bf3b-174e7f89fb2e|Watermelon|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM f26786ab-6846-59dc-b155-e7f8ce99c62a|Zucchini|b9897d1d-fd1a-5189-837c-fb1996385cd5
+ITEM 1f1fa37d-b776-591b-9870-a9f7da78e034|Bagels|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 5ffd4ff9-80b8-5f32-8a0f-609659baddbd|Bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 18264267-00e6-5b8b-8646-409fe7b3a71c|Bread rolls|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM dc320cd3-b8ce-5784-adb8-f45a1b3bc13c|Brioche|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM d9c8a547-2ca0-5f74-b33e-a3503e7128a2|Cake|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 90dcffb6-d68f-50ab-a5d5-6a8e5c142d00|Croissants|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 5efe9ffe-c299-5524-81bf-dbc4621c8119|Crumpets|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 3ec72297-d50a-5e49-a9f9-bafd5e0eb621|Doughnuts|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 6e30a40b-1593-55ba-90ca-f88125e949bb|English muffins|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 23f1b768-21c3-5a94-a21d-b0b6237bc65e|Finger buns|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 80c50886-a881-5f24-8977-b135fbb47a3a|Garlic bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 6dfd8f2f-16c9-5f35-94df-16e50df64591|Hot cross buns|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM c102b8ff-ef76-5fe6-8d22-bd883db30362|Lamingtons|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 1e85d454-78dc-552b-ba8d-7527fbac3f0c|Muffins|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 319db9d5-0e50-5a77-9bd8-6fbab0728ea3|Multigrain bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM a840ed06-00fc-5648-8233-3684a8a6ba72|Pies|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 5ad62573-67b7-5bee-9ac7-446b26de8938|Pita bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM eae87d0d-07f6-59a2-ab1f-d61e839e71ec|Raisin toast|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM f14f17b5-3ed5-5474-8a55-6f64dbb3dd51|Scones|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 38640f95-22fa-5f27-ae43-f05b88d625bd|Sourdough|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 6a44831b-6d3e-52c0-b7d4-e8955108f3df|Turkish bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 7fa8f6d6-514f-5d60-8293-c82e0dae9129|White bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 23fe738f-1269-5903-a134-618d61808b90|Wholemeal bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 1b19ddb7-006d-5ef1-8ba7-f21a8604fbf6|Wraps|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 2f5013de-5439-542a-a4a5-155b302f99ba|Bacon|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM e0d863f5-04ec-5448-8f2f-f64df4c64382|Barramundi|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 4300e708-94b0-5d03-8fd9-225248cc11cf|Beef mince|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 5ccc3d08-df94-5e02-8916-ef6647907cf7|Beef roast|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 4f4a3102-bb50-5288-81e4-9aceb1d91caf|Calamari|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 9893522e-e79a-5f1a-8b0c-23ccde3711b7|Chicken breast|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 220e5df1-d2c3-5cca-a022-823c345e7375|Chicken drumsticks|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 6db9bba6-dbbb-587d-bd9b-05731c984b0f|Chicken mince|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 4f0ea051-feec-533d-9999-9fcb43355ae6|Chicken thighs|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM ec5fa94e-b896-5212-b51a-6c5ccd80af8b|Chicken wings|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM ec4f1b8c-e80c-5071-b43d-8c163b0db201|Corned beef|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM af0dbf3b-cab3-56e3-ac3e-fe29c8aacf9a|Fish fillets|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 7c4cba0e-8f91-52ad-94d4-c37dcf7ae160|Ham|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM af24e4c0-5dce-5212-aa48-dcfab891d204|Kangaroo|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 0086a2af-e981-5609-b954-75b5b1984e60|Lamb chops|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM d51af1b8-d7ef-5f69-9d2b-a0f7b3ad7cff|Lamb roast|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM fd769f63-c080-5432-925b-0d7f5915fd49|Mussels|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM c0a36dd7-8d11-55e9-82eb-319158be874d|Oysters|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM f9087321-c89a-5087-85e7-1b8568f4e176|Pork belly|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 1a2fc522-7fef-52e6-b2ac-ca01e8a4cb59|Pork chops|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 30de0609-5744-5aa6-b4a3-d986d76dd4a8|Pork mince|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM f5d4e83a-b74a-54de-986e-9c721ee11db8|Prawns|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 73e78264-e75e-587c-993f-f1ad9d8059bd|Rissoles|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 86df111b-5a2b-50fd-b78b-074eef2ba926|Roast chicken|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 14674b1f-12b4-57f4-8bca-91c434a64089|Salami|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 2150a17f-f7ea-53ff-ba84-ce68b34996eb|Salmon|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 637c342d-6fb6-56e9-85de-91f7668ee863|Sausages|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM f895c85f-1d8d-5556-ad64-04a62c47dd95|Smoked salmon|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 0906f386-58ff-5208-ad98-db8fdcb811d7|Steak|c83974a2-3e61-5f9b-b8cd-c433c52d85da
+ITEM 78d5dfa8-62dd-5d0f-923e-069aba106e73|Almond milk|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 073fa28a-ca5c-559a-a376-0af3e7d72d48|Butter|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 91acb89a-2360-5426-be9a-6f8afb99d178|Chicken nuggets|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 10fb45aa-dde2-5e15-8334-fb9f2db9b270|Cottage cheese|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 96e143eb-9d91-54d8-ad75-0857f9a2a615|Cream|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 8a391f72-6267-5846-811b-3994b0d712da|Cream cheese|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM c6b9f5b0-38c3-5d53-950f-0f56967ea66e|Custard|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM d4fe9bbe-4a83-5794-b197-bdcc8e5e3555|Dips|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 158c5673-caf6-51f4-953e-8e7ac2115b2b|Feta|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 00f6d731-c926-589a-a965-5938abf4f49b|Fish fingers|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 2cc10d7d-4ddd-5283-8821-b112c69cb910|Fresh pasta|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM e46d805b-4917-58e9-abb8-7c57237afe7e|Frozen berries|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM d64f152d-e2fa-52af-956d-5ed25d3f8450|Frozen chips|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 0ecf419a-0dd1-5107-bf94-5c64a5d2c37f|Frozen corn|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 2bff262d-be59-5ba8-ab0f-c77a085205ab|Frozen dumplings|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM d3c8cb0c-f181-53eb-9205-2a0257623bc8|Frozen meals|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 5717b849-dedc-5f56-9441-d5e3add3402c|Frozen mixed veg|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM b48db120-dd13-5f88-993d-040cdeb5a873|Frozen peas|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 0ad10d54-e0a8-5c88-9cc2-c94e9db284fe|Frozen pizza|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM e6b140fb-e12e-51a4-8f87-1ccf5bea0bf2|Frozen prawns|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 7d96b4c4-d84b-5b9e-9760-abd37b25d9b1|Gelato|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 046d2684-1810-5213-896a-a45db4707016|Grated cheese|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM d2eef762-07da-5042-81ca-a534d885a9ef|Greek yoghurt|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 95a85297-dd72-5625-a681-abd33329d5e6|Haloumi|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 883b089c-1af9-5501-a95e-968fa448be7f|Hummus|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 5598267b-3f1e-5826-8ef0-0dca505663c6|Ice|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM f20a8b7e-cf2f-5044-9ab0-cb1fe55a7263|Ice blocks|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 4d56ab43-5128-50f1-b96e-0e91fc3afd00|Ice cream|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 13b2adc7-58e0-55a8-a980-1c1ddd45ef04|Milk|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM b8e4db1a-4b85-5632-b2c9-368dc27dff37|Mozzarella|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM a74dd008-0850-56b5-ab5b-225cd2a8a282|Oat milk|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM dce77068-07dc-5fda-ac15-9b88a1d1ed0f|Parmesan|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 0242affd-81f8-51fb-9d61-fb4d6e8d2a78|Party pies|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 50c95d3f-93cc-559b-be29-a382f5d0df22|Puff pastry|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 8fac37e5-51ee-53e4-b209-f84d13271a96|Ricotta|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 745a7d09-e267-5030-8fab-98b0e77a56c2|Sausage rolls|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 8a9c7065-17c8-5e91-80db-b990f6d5b39b|Sliced cheese|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM af26be18-3616-5883-8ab6-52385eb6b97f|Sour cream|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 37720a58-9e82-53e5-ba27-2f691f38a518|Soy milk|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM f887fd54-2f0e-56de-a8fa-c145aad97cca|Spread|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM e736d45d-bb65-55f9-9b5f-f9e5937cd031|Tasty cheese|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 2be4b2ef-98f7-5524-b10c-0beaa52e3c6a|Thickened cream|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 237dc319-b806-5dc3-b4c0-1d9b83eac978|Tofu|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM dc267eb1-942b-562c-9cc7-f286f0a69c86|Yoghurt|5758a4b2-2ae6-5d2a-b386-d6b8805d1fa2
+ITEM 2fab98c2-8069-52e9-86ed-4bc0217b1555|Baking paper|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM ad58bbd0-dd14-5f7f-b66c-44441f4b5435|Baking powder|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 35571291-0721-574d-b217-1b8a965d52fd|BBQ sauce|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM b4efb21f-37d8-558f-ba52-bb6d03f87a51|Bicarb soda|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM d94c644c-fda9-5272-9b7d-8e1b7644e5e3|Breadcrumbs|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM cd8f6460-f591-58b8-922f-24d43d149bbd|Brown sugar|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 06885989-6e2e-5d43-b5c4-0b2e610432ea|Caster sugar|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 8ed32b7a-4a99-540e-97a8-19537acda9eb|Choc chips|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM ded66c8f-a4c4-5431-903e-378b32fe277c|Cinnamon|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 4b5897fb-793c-58af-be5e-9cb353689683|Cocoa|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM dbaef5a8-18db-5921-b36e-95d234467eac|Coconut milk|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 35c81b5d-8288-5d62-be72-2c218a222590|Cornflour|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM eba1e129-81e1-56b7-a917-f5361e593596|Curry paste|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 6cafd3f8-f90a-5b3e-839e-fa27c55ba5ef|Desiccated coconut|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 260de7d7-fc44-5f1d-8633-c0c1d9bf620c|Dried herbs|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM a1266976-7e89-53b7-ac2c-2828e7d4b194|Eggs|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM e0022e85-4144-5f08-b4a4-0fc7a6b5df1c|Fish sauce|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 17e370f5-0674-5d18-ac21-dc51b8b4a610|Golden syrup|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM d9073109-cf30-5359-81ca-7ad29e84a826|Gravy|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 3cb55065-7629-5e31-9a2d-5f73dae84abf|Hoisin sauce|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 9c6a8e86-9a93-51a1-a8e5-d7f64a4f75d1|Honey|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM c3ee25d4-9479-5410-9d3b-0fc90286f89b|Icing sugar|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 64194d1f-767c-53f8-b59a-8aa83844c041|Jam|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 1678c190-4c31-5dac-bd31-c6abbe4f6b80|Maple syrup|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 264a5831-9e95-595c-8081-596f57e2a50a|Mayonnaise|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 35c151a4-dd92-5ddf-83a0-3d0cc924dacc|Mustard|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM e32343e3-a4f0-5cbd-902c-6c6fe83ed1da|Olive oil|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 53582367-24ae-5e97-9d71-a395899935fb|Oyster sauce|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM e86de827-53d8-530a-a6f1-7d99c5342e97|Paprika|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM bda81b30-78a7-5cdc-8f1d-59af124871b6|Peanut butter|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 2155e423-d1d9-5c51-966b-9990544e8766|Pepper|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM d29e091a-7a50-5bb2-b749-e9158c14b4f3|Plain flour|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 74e29727-51d4-5c7b-8596-088b1130ba9d|Salt|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 21154b2a-dcbe-54bd-bdea-a0bab9b67552|Self-raising flour|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM c0a02dd8-dd6c-567e-8e04-032335f2b5b2|Sesame oil|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 02f6541f-8fe7-5d01-b1ec-cb85fe445a88|Soy sauce|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 68ae37f2-9720-55a1-bd0e-5c2314e858a5|Spices|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM e969f4c2-65c1-5dc9-9bf9-a97fa4994a7b|Spray oil|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 14267e0b-e47b-53da-ac13-9d6e9e5c335e|Stock|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM ec462cac-51eb-589c-8cf2-65760e41c531|Sugar|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM c6da847a-cc00-5325-96cc-b4e648de14ad|Sweet chilli sauce|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 7196a5b1-c17d-5ca9-9c8d-a3b940427ec1|Tomato paste|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 42510a9c-77ac-55eb-a060-20ae89dff3c9|Tomato sauce|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 9d6a98ec-8fd1-54b1-9457-d64286df5231|Vanilla essence|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 0dc963bf-3ce1-5f1c-8304-fab23b1fe95c|Vegetable oil|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM 736dbb42-bd62-5b97-a912-7c63865a6d1a|Vinegar|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM cf1edca4-d087-5931-9205-47a715185e7c|Yeast|8ec21d8d-186a-5151-a08b-0fce4cec62ae
+ITEM d9901ce8-e51c-541f-bbfb-2cad87951fdd|Baked beans|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 28effbce-9fd8-5106-b16d-5353c91f1d62|Basmati rice|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 57886191-4fe3-595f-a8b9-28b1e6f55b6a|Cereal|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 062097ea-0ffb-5b25-af4b-8f108bfea823|Chickpeas|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM bc8e7a84-11ad-5364-882c-6127df93c762|Couscous|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM b6b0e5fc-f281-551e-8257-16ff5ede8d87|Egg noodles|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM a3cbb584-5bda-5bac-9e2d-f171ecefeb92|Instant noodles|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM e6b37aff-8233-5d95-9ce9-f86213c21f24|Kidney beans|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 0508441c-62f1-507d-8e9b-dd3bffd99c8e|Lasagne sheets|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM b042156d-68ff-52bc-9d73-58a20d8aadba|Lentils|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM bb84ea00-82b9-599e-84f7-39a881390dce|Long life milk|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM fca9080c-8400-5a83-a33d-afaaa8de752a|Muesli|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 81daf8e3-f46b-5721-a389-a95d5fd2bf26|Pasta|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 2b548559-7dd4-534f-985b-f7716eeddd9b|Pasta sauce|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 3851e3ad-3ec5-58b8-b039-c1707fb9a5fe|Quinoa|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 760aeaa4-e81b-5cc8-880e-9e1062977672|Rice|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 8052586c-e0d2-566f-aa5b-6009ead2d132|Rice noodles|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 4989c347-8c86-542e-94d8-c578fe915f55|Rolled oats|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 2932ed25-e940-54c1-8471-d971609f6f89|Spaghetti|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 5614e239-b79b-548d-b239-6864fb0baacd|Taco kit|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 4758bf0a-f800-576e-9e74-dfbfe95acdef|Tinned corn|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM bd36227d-948b-5a51-899a-1aa8a3bde328|Tinned fruit|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 69118638-8cee-5148-8cef-879d4c99a605|Tinned soup|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 1f7ebdfc-9230-5d78-8156-f118356d5005|Tinned tomatoes|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 76a02f23-9fac-5fe6-865f-b788ba3726ea|Tinned tuna|79c43820-1285-5e81-9e15-8fe5f95f3e17
+ITEM 9b88e40d-0cae-5f64-9af6-4ee86702a300|Biscuits|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 55c9c133-305f-505e-a103-1dd5e6d102dc|Chewing gum|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 9d69113f-a609-5e32-852b-d2c593d3f7a3|Chips|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 33fc7255-af0b-5b74-94a7-bca6bce16138|Chocolate|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM ce2c823e-8608-59dc-9560-e4b95c3c5c8c|Corn chips|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 335148b6-e0e3-53f9-85d6-2b4bdbf15fa9|Crackers|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM abb19805-2815-5ba3-b956-c09bcc9f5bfa|Dark chocolate|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM ea50845d-706c-50cf-8e0e-ea964ce67e24|Dried fruit|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM e4541630-911b-5f7c-8640-0a8b1f8f81dc|Licorice|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM d06622a3-6c48-5dbb-bbf4-846e1135d728|Lollies|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 466ad9d3-708c-5183-b21b-af7e70dca48f|Mints|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 1161ac1f-dc8d-5bd5-b92c-2ebe53c0470a|Muesli bars|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM d3c93ef5-323c-5e8a-ade1-df3692cd731a|Nuts|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 8a48a1cf-f3c9-58d2-9fa6-f85491475c60|Popcorn|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 6e29614f-e5ce-549b-aa74-3860be6f270c|Pretzels|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 8cf33049-0515-5a29-b098-da89f54b5fff|Rice cakes|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 8157de08-4ddc-5a6a-81c3-ede95dc7a8e5|Rice crackers|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM d2be8f67-d6fb-55f6-918b-5fdf99fe6ba7|Sultanas|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM 3608cc45-d97f-56de-a9a7-c7d94fe761f0|Trail mix|07e37858-d0fb-58fd-a13c-95ddb9b2b3d9
+ITEM e038d057-5b20-56c3-9cfd-ca83723d9ca4|Apple juice|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 1a9a134f-3024-5710-b504-def308393d5b|Bottled water|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 99561ae5-83ab-572d-80ee-dd616700e4ab|Coffee beans|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM c2fdbd57-ff2c-529a-84dc-3db4885c5b08|Coffee pods|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 31bf8005-8e10-5f57-b78d-176258ca2022|Cordial|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 6d6332a0-c02a-555d-82a8-2aff5a653603|Energy drinks|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 385bad93-181f-5948-a702-b50a050a33fe|Ground coffee|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 6dfb459e-785b-525c-bd65-2b850ecd3f20|Herbal tea|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 7750cc4f-685e-5f33-9383-68a822035756|Hot chocolate|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM d1400dc5-6b19-58db-9e4c-68821a024ab6|Iced coffee|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 36ac967c-8b77-58d2-96b8-177374259222|Instant coffee|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM ed5ba204-859a-5197-a3d2-dc395446f3a6|Juice|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 86901195-1a5e-5081-bf05-eeccd7725ca0|Kombucha|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM f7393585-57fb-51e9-82f9-b7e02322a7d3|Lemonade|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM a4610b59-f7a3-5d1d-b97c-b83bc697509a|Mineral water|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 82637664-ac0b-541c-adfd-326cb2e744e4|Orange juice|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM a4ff8ac5-0803-5ff1-a9a9-96467ab237ea|Soft drink|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM eb08da89-5860-5dbd-9c16-48a191275390|Sparkling water|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 8a8a779c-2f78-5a54-8954-9bb0618a8ba5|Sports drinks|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM 6cdb9dc8-c68d-5c6b-8987-5f38857fc1a9|Tea bags|de3362ef-e136-5977-b788-25029d1d63d9
+ITEM f53ea43e-3b96-547d-ae07-9589a1beaa61|Air freshener|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 01b7f8d7-c1fc-5d61-9ed5-75ebb4e13b61|Batteries|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM de3979f0-f2a0-50a1-b831-943e947012d5|Bin bags|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 28fcafeb-370b-5e3d-a2dc-09231e13117e|Bleach|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 9f6eac32-286f-5d26-ace5-600433c3ba16|Candles|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 7bcf7158-ccd3-5d62-b443-55686ec4c338|Cling wrap|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM b34b9c3a-0d5e-55b6-bf90-d8cb5b1e87fe|Dishwasher tablets|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 5a6350f4-d3e1-50bb-ac2b-55cdac977c32|Dishwashing liquid|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM a2b5feea-98dc-5cd6-ba5d-002a91e596bf|Fabric softener|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 13b8b445-2a71-53a2-9e29-5afcdee92bc1|Fly spray|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM d21f3931-a203-5785-af14-c9d7109e69d2|Foil|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 26c6e4ef-7f12-58a8-bc0f-877e858f3026|Freezer bags|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 7ab91537-1cb1-5e6e-b55d-39370aeabd8a|Glass cleaner|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 111b8d08-cc91-527b-b0fb-693ff0a1096c|Insect repellent|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM d1e67c27-ea60-5999-a14a-9a4f0daa2f4d|Laundry liquid|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 774f0afa-2a3b-5642-b99d-c270e6b9f2ba|Light globes|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 2bdc2850-e864-5b12-bcf1-d4c6addca654|Matches|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM ca6d215c-4170-54b7-b939-4cfc8a11a392|Paper towel|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 2d86b237-8dc2-5d7e-b6c3-61a86cdab99a|Pegs|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 8283d978-6248-56ba-897c-64d31fcca8ae|Rubber gloves|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM de115c8d-8ace-5aa1-a2c8-d4601b0fc2f7|Sandwich bags|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 631638fc-9094-56e8-85af-28163e2b16fb|Serviettes|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM a1d58e74-fab6-54ec-810e-9d6ee54136e1|Sponges|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 55a0ea8b-1ac8-583f-83c3-eaf4392c8ff6|Steel wool|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM ee1f08a9-8c71-5428-b44f-2c8aeaae2ac4|Surface spray|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 89199a2b-3ae6-5174-ab5a-13b9bcf3805a|Tissues|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 6586339d-7524-5f24-813c-a0072105bf57|Toilet cleaner|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 1bfda0f0-642a-569d-8b91-634ed2fa6115|Toilet paper|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM aac1777b-61ec-50ae-bd4e-529a235445cf|Washing powder|3b0fa37f-db99-5094-9710-251804bd272e
+ITEM 95fd957e-5bcb-5381-927c-3cf7d31f7158|Antiseptic cream|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 11e20786-f069-5a76-8a6d-980936a3a7d6|Bandaids|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM c6e92b83-4ccc-563a-8079-4456c740f389|Body wash|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 9fe60ec5-c2cc-52a7-b7bf-4e255cfd5f75|Conditioner|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM a5beca1e-c65c-53ac-917b-974a48156abb|Contact lens solution|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM c26b2493-f893-524a-9f7d-e2bc47feffd4|Cotton buds|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 83f8af8f-671c-5f50-a6d5-4acdbb46b06d|Dental floss|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM caa6ae4e-c5d3-5ad6-9e47-ac52e0766397|Deodorant|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM c385dd29-b111-5ea2-b884-d687c9ea8bfa|Face wash|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM a54494bf-e223-5a2f-ad2e-183fb4853ed9|Hair ties|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 45fd08af-4245-5f9b-833a-c7311f0b8c16|Hand wash|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 484fa161-a338-5557-a302-cb782747a64e|Ibuprofen|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 2b6bda63-5352-597d-b45a-d7adc044660b|Lip balm|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 894e7db5-7349-5cb4-ae72-1ced21efa644|Moisturiser|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM ca606f6d-5abd-54f7-a5d8-4be1731db1a0|Mouthwash|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 366d649b-8ce7-5526-b115-ecc1df401648|Pads|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 35e6c013-7c59-584e-880e-ac23cc1cc940|Paracetamol|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 6876eaa2-f9f1-5cb9-b88f-7af783d66daf|Razors|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 0100a379-3378-5c0e-8bd2-bd8936ecf2f2|Shampoo|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM b4d07f33-31b7-5536-8d32-1e17f7a74e39|Shaving cream|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 5ae96aa6-c710-5c60-9818-3675cda4f676|Soap|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 3df341c4-1cdb-5abc-a80b-addca8a57772|Sunscreen|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM f5d6438d-5493-5960-8502-25462d222016|Tampons|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM cf461f71-9919-509a-837d-11ac7df69776|Throat lozenges|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM 2af20931-cf7f-5d32-b783-163dbe9c22c5|Toothbrush|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM d788bd42-cea1-5d6d-8773-e53531aa68b2|Toothpaste|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM ff721b84-67f0-5436-a332-de12330413f7|Vitamins|a58bf429-9ff3-5677-9674-3193e5380cc1
+ITEM fed53a7c-ed20-576d-be8d-42fc83db2418|Baby food|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM de806f07-0011-5236-b8c8-18e9b9a1ce35|Baby formula|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 82572e90-dfdd-5bf1-9ec0-4060e43d725b|Baby wash|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 0bf5aae5-d6ce-5e1b-801f-e27d415eb0cb|Baby wipes|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM d281756b-5191-54fe-a65c-be6269dd12e2|Bird seed|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 45e93548-4c2d-5876-8ac0-b7b8c57aad40|Cat food|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 64d9682c-4fe2-5b3c-8450-0e53f3838a6d|Cat litter|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 77a5d042-bd00-56dc-bfb0-6e589c5e19ce|Dog food|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM f3775b22-96d2-513d-b90b-b73a5f3e3d28|Dog treats|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 1e3ad541-9495-5b28-9c90-e2eeafcccfc2|Fish food|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 404ec4d5-3b0d-5fdd-b975-3bf79e78cdee|Flea treatment|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 1e51a322-9095-58f5-97cc-cd9d9e4867f3|Nappies|d789b966-23fc-5ce6-963a-0e835f630e7c
+ITEM 01c8babe-13c4-55b7-ba01-2d647cef1162|Nappy bags|d789b966-23fc-5ce6-963a-0e835f630e7c
+FI a0,a1,Zz,a0V,a0G,ZzV,a1V,a0l,A00000000000000000000000000G,b00,a0,a1
+SEQ a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,aA,aB,aC,aD,aE,aF,aG,aH,aI,aJ,aK,aL,aM,aN,aO,aP,aQ,aR,aS,aT,aU,aV,aW,aX,aY,aZ,aa,ab,ac,ad,ae,af,ag,ah,ai,aj,ak,al,am,an,ao,ap,aq,ar,as,at,au,av,aw,ax,ay,az,b00,b01,b02,b03,b04,b05,b06,b07
+PRE Zz,Zy,Zx,Zw,Zv,Zu,Zt,Zs,Zr,Zq,Zp,Zo,Zn,Zm,Zl,Zk,Zj,Zi,Zh,Zg,Zf,Ze,Zd,Zc,Zb,Za,ZZ,ZY,ZX,ZW,ZV,ZU,ZT,ZS,ZR,ZQ,ZP,ZO,ZN,ZM,ZL,ZK,ZJ,ZI,ZH,ZG,ZF,ZE,ZD,ZC,ZB,ZA,Z9,Z8,Z7,Z6,Z5,Z4,Z3,Z2,Z1,Z0,Yzz,Yzy,Yzx,Yzw,Yzv,Yzu,Yzt,Yzs,Yzr,Yzq,Yzp,Yzo,Yzn,Yzm,Yzl,Yzk,Yzj,Yzi,Yzh,Yzg,Yzf,Yze,Yzd,Yzc,Yzb,Yza,YzZ,YzY,YzX,YzW,YzV,YzU,YzT,YzS,YzR,YzQ,YzP,YzO
+MID a0V,a0l,a0t,a0x,a0z,a0zV,a0zl,a0zt,a0zx,a0zz,a0zzV,a0zzl,a0zzt,a0zzx,a0zzz,a0zzzV,a0zzzl,a0zzzt,a0zzzx,a0zzzz,a0zzzzV,a0zzzzl,a0zzzzt,a0zzzzx,a0zzzzz,a0zzzzzV,a0zzzzzl,a0zzzzzt,a0zzzzzx,a0zzzzzz
+HLC 001700000000000-00003-dev-1
+FMT 1,1.5,1.25,0.33,2.01,100,1.1,0.3
+DESC ,×2,1 kg,500 mL,1.5 fl oz
+KEY [bags chips] [A b]

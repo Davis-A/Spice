@@ -1,7 +1,8 @@
 //! Server configuration, from a TOML file. The database holds data only.
 //!
 //! The file is `--config PATH`, else `$SPICE_CONFIG`, else `./spice-server.toml`; only `--config` must exist.
-//! `SPICE_PUBLIC_URL`, `SPICE_LISTEN` and `SPICE_DATABASE` override the file (handy in a container).
+//! `SPICE_PUBLIC_URL`, `SPICE_WEB_APP_URL`, `SPICE_LISTEN` and `SPICE_DATABASE` override the file (handy in a
+//! container).
 
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -12,6 +13,7 @@ pub const DEFAULT_FILE: &str = "spice-server.toml";
 #[serde(deny_unknown_fields)]
 struct File {
     public_url: Option<String>,
+    web_app_url: Option<String>,
     listen: Option<String>,
     database: Option<String>,
     #[serde(default)]
@@ -28,6 +30,8 @@ struct InviteFile {
 pub struct Config {
     /// The address phones use to reach the server; it goes into invites. Required for `invite`.
     pub public_url: Option<String>,
+    /// Where the web app (spice-pwa) is hosted, if anywhere: invite pages link to it, and `invite --pwa` uses it.
+    pub web_app_url: Option<String>,
     pub listen: String,
     /// Resolved against the config file's directory.
     pub database: PathBuf,
@@ -43,6 +47,9 @@ impl Config {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
         if let Some(u) = env("SPICE_PUBLIC_URL") {
             c.public_url = Some(u.trim_end_matches('/').to_string());
+        }
+        if let Some(u) = env("SPICE_WEB_APP_URL") {
+            c.web_app_url = Some(u)
         }
         if let Some(l) = env("SPICE_LISTEN") {
             c.listen = l;
@@ -79,6 +86,7 @@ impl Config {
         let db = PathBuf::from(f.database.unwrap_or_else(|| "spice.db".into()));
         Config {
             public_url: f.public_url.map(|u| u.trim_end_matches('/').to_string()),
+            web_app_url: f.web_app_url,
             listen: f.listen.unwrap_or_else(|| "127.0.0.1:8787".into()),
             database: if db.is_absolute() { db } else { dir.join(db) },
             invite_expire_days: f.invites.expire_days.unwrap_or(7),
@@ -102,6 +110,9 @@ mod tests {
         assert_eq!(c.database, PathBuf::from("/etc/spice/data/s.db"));
         assert_eq!(c.invite_expire_days, 3);
         assert_eq!(c.listen, "127.0.0.1:8787");
+        assert_eq!(c.web_app_url, None);
+        let f: File = toml::from_str("web_app_url = \"https://me.github.io/Spice/\"\n").unwrap();
+        assert_eq!(Config::from_file(f, None).web_app_url.as_deref(), Some("https://me.github.io/Spice/"));
         assert!(toml::from_str::<File>("pubic_url = \"typo\"").is_err(), "typos are errors");
     }
 }

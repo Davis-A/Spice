@@ -10,6 +10,7 @@ cp spice-server.example.toml spice-server.toml            # set public_url
 ./target/release/spice-server invite                      # one person: prints a QR code and link
 ./target/release/spice-server invite --group              # anyone with it joins as themselves (100 uses)
 ./target/release/spice-server admin alice                 # let Alice make invites for new people in the app
+./target/release/spice-server invite --pwa                # link straight to the web app (set web_app_url)
 ./target/release/spice-server share alice "Main List" bob [--read-only]
 ./target/release/spice-server help
 ```

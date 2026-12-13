@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- resizes-content: the on-screen keyboard shrinks the page, so the add box and add button sit above it -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0D5D56" />
+    <meta name="description" content="Spice: a shopping list you can share with the people you shop with." />
+    <title>Spice</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      // Safety net: if the app hasn't started within 6 seconds (its script failed to load, e.g. mid-update), reload.
+      // At most twice per session, so a broken offline copy can't loop.
+      setTimeout(function () {
+        if (window.__spiceStarted) return
+        var n = Number(sessionStorage.getItem('spiceBootRetries') || 0)
+        if (n < 2) { sessionStorage.setItem('spiceBootRetries', String(n + 1)); location.reload() }
+      }, 6000)
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

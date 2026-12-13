@@ -115,14 +115,16 @@ class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, priv
 
     /**
      * Make an invite link to show as a QR code: for another of your devices ([signOutOthers] when moving to a new
-     * phone), or, for admins, for new people ([people]). It names this device's server, so the new device uses the
-     * same address.
+     * phone), or, for admins, for new people ([people]). It's on this device's server address, so the new device
+     * uses the same one.
      */
     suspend fun makeInvite(people: Boolean, signOutOthers: Boolean): Pair<String, MadeInvite> {
         val c = app.settings.syncConfig.first() ?: throw JmapException("not signed in")
         val made = JmapClient(c.url, c.token).makeInvite(people, signOutOthers)
-        val link = android.net.Uri.Builder().scheme("spice").authority("join")
-            .appendQueryParameter("server", c.url).appendQueryParameter("code", made.code)
+        // The shared form, <server>/join?code=…: any phone camera opens the server's invite page (which offers this
+        // app and the web app), and both apps read it when scanned.
+        val link = android.net.Uri.parse(c.url.trimEnd('/') + "/join").buildUpon()
+            .appendQueryParameter("code", made.code)
             .apply { if (people) appendQueryParameter("group", "1") }
             .build().toString()
         return link to made

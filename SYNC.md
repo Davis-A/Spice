@@ -25,9 +25,16 @@ spice-server invite --user alice --revoke   # a replacement for a lost phone: si
                     [--uses N] [--days D]
 ```
 
-It prints a QR code, a `spice://join?server=…&code=…` link to text to them, and the server address and code
-for typing in by hand. In the app: **Settings → Sync → Sign in to sync**, then **Scan QR code** or **Enter
-details**. Tapping the link opens Spice at the same confirmation.
+It prints a QR code and a link to send them, `https://<server>/join?code=…[&group=1]`, plus the server address and
+code for typing in by hand. The link (and the QR code, from any phone camera) opens the server's invite page, which
+offers **Open in the Spice app** (a `spice://join?server=…&code=…` link) and, if `web_app_url` is set in the
+config, **Open in Spice for the web** (`<web_app_url>?server=…&code=…`). `invite --pwa` prints the web app link and
+its QR code directly. In either app: **Settings → Sync → Sign in to sync**, then **Scan QR code** or **Enter
+details**.
+
+Every form of invite works in both apps: each one's scanner and "Enter details" box read the shared link, the
+`spice://` link and the web app link, and invites made in either app (Add a device, Invite people) share the
+`/join` link. An invite belongs to the server, not to the app that made it.
 
 * **Every invite has a number of uses** (1 by default, 100 for `--group`). Each use counts down, and at zero,
   or after `expire_days`, it's done.

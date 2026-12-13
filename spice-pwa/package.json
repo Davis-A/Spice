@@ -1,0 +1,27 @@
+{
+  "name": "spice-pwa",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Spice shopping list as an installable web app",
+  "license": "GPL-2.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zxing/library": "^0.23.0",
+    "idb": "^8.0.4",
+    "preact": "^11.3.0",
+    "qrcode-generator": "^1.5.2"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

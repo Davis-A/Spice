@@ -1,0 +1,58 @@
+# Build the web app (spice-pwa) and publish it with GitHub Pages, at https://<owner>.github.io/<repo>/
+# (e.g. https://davis-a.github.io/Spice/). Manual only: Actions → "Web app" → Run workflow.
+#
+# One-time setup: repo Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# Installed copies pick up a new build the next time they're opened (they compare version.json, which holds the
+# commit this was built from).
+name: Web app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer run waits rather than cancelling one half way through.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spice-pwa
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: spice-pwa/package-lock.json
+
+      - run: npm ci
+
+      - name: Test
+        run: npx vitest run
+
+      # The version installed copies compare against is the commit (read from git by vite.config.ts).
+      - name: Build
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: spice-pwa/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
