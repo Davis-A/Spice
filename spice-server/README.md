@@ -58,7 +58,8 @@ Notes:
 
 * In the container, `listen` and `database` from the config file are overridden (`0.0.0.0:8787` and
   `/data/spice.db`) by the image's environment. Change the published port in `ports:` instead.
-  `SPICE_PUBLIC_URL` can be set in `environment:` instead of the file.
+  `SPICE_PUBLIC_URL`, `SPICE_WEB_APP_URL` and `SPICE_ANDROID_APK_URL` can be set in `environment:` instead of
+  the file.
 * **File ownership.** The compose file runs the server as your own user (`user:`, default `1000:1000`; set
   `SPICE_UID`/`SPICE_GID` if `id -u`/`id -g` differ), so everything in `data/` belongs to you and needs no
   `sudo` to back up or edit. Create `data/` before the first start; if Docker creates it, it's owned by root.

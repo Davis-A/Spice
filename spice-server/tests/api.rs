@@ -1133,6 +1133,7 @@ async fn invite_page_offers_the_app_and_the_web_app() {
         "{page}"
     );
     assert!(!page.contains("Spice for the web"), "no web app configured");
+    assert!(!page.contains("Get Spice for Android"), "no APK configured");
     let (status, _) = get(plain.clone(), "/join?code=%3Cscript%3E").await;
     assert_eq!(status, 400, "codes are checked before they go anywhere near the page");
     let (status, _) = get(plain, "/join").await;
@@ -1143,9 +1144,16 @@ async fn invite_page_offers_the_app_and_the_web_app() {
         Some("https://spice.example.net".into()),
         7,
         Some("https://me.github.io/Spice/".into()),
+        Some("https://files.example.net/spice-latest-release.apk".into()),
     ));
     let (_, page) = get(web, "/join?code=ABCD-EFGH&group=1").await;
     assert!(page.contains("Open in Spice for the web"));
+    assert!(
+        page.contains(
+            r#"<a class="btn alt" href="https://files.example.net/spice-latest-release.apk">Get Spice for Android</a>"#
+        ),
+        "{page}"
+    );
     assert!(
         page.contains(
             "https://me.github.io/Spice/?server=https%3A%2F%2Fspice.example.net&amp;code=ABCD-EFGH&amp;group=1"

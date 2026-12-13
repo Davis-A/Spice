@@ -34,3 +34,5 @@ services:
     pids_limit: 256
     # environment:               # optional: overrides for values in data/spice-server.toml
     #   SPICE_PUBLIC_URL: https://spice.example.net
+    #   SPICE_WEB_APP_URL: https://you.github.io/Spice/
+    #   SPICE_ANDROID_APK_URL: https://files.example.net/spice-latest-release.apk

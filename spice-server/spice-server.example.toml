@@ -7,6 +7,10 @@ public_url = "https://spice.example.net"
 # offer it, and `spice-server invite --pwa` links straight to it.
 # web_app_url = "https://you.github.io/Spice/"
 
+# Optional: where you host the Android app's APK. Invite pages offer "Get Spice for Android" for friends who don't
+# have the app yet.
+# android_apk_url = "https://files.example.net/spice-latest-release.apk"
+
 # Where to listen. Put a TLS proxy (Caddy, nginx, `tailscale serve`) in front of it.
 listen = "127.0.0.1:8787"
 

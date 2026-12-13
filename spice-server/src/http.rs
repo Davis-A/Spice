@@ -60,6 +60,8 @@ pub struct Inner {
     pub invite_days: i64,
     /// Where the web app is hosted (the config's web_app_url), for the invite page.
     pub web_app_url: Option<String>,
+    /// Where the Android APK can be downloaded (the config's android_apk_url), for the invite page.
+    pub android_apk_url: Option<String>,
     streams: Mutex<HashMap<String, usize>>,
     joins: Semaphore,
     failed_joins: Mutex<(u64, u64)>,
@@ -85,7 +87,7 @@ impl AppState {
     }
 
     pub fn with_public_url(conn: Connection, public_url: Option<String>) -> Self {
-        Self::configured(conn, public_url, 7, None)
+        Self::configured(conn, public_url, 7, None, None)
     }
 
     pub fn configured(
@@ -93,6 +95,7 @@ impl AppState {
         public_url: Option<String>,
         invite_days: i64,
         web_app_url: Option<String>,
+        android_apk_url: Option<String>,
     ) -> Self {
         let (tx, _) = broadcast::channel(256);
         AppState(Arc::new(Inner {
@@ -101,6 +104,7 @@ impl AppState {
             public_url,
             invite_days,
             web_app_url,
+            android_apk_url,
             streams: Mutex::new(HashMap::new()),
             joins: Semaphore::new(4),
             failed_joins: Mutex::new((0, 0)),
@@ -646,7 +650,8 @@ impl InviteLimit {
 }
 
 /// `GET /join?code=…[&group=1]`: the page a shared invite link opens. It offers the Android app (a spice:// link)
-/// and, when web_app_url is set, the web app with the invite filled in, plus the details for typing in by hand.
+/// and, when set, where to download it (android_apk_url) and the web app with the invite filled in (web_app_url),
+/// plus the details for typing in by hand.
 /// Nothing is redeemed here: the app does that with POST /join.
 async fn join_page(
     State(state): State<AppState>,
@@ -666,6 +671,8 @@ async fn join_page(
     let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
     let web_button = web.map(|w| format!(r##"<a class="btn alt" href="{}">Open in Spice for the web</a>
 <p class="small">For phones that can't install the app: it opens in the browser, and you can add it to your home screen from there.</p>"##, esc(&w))).unwrap_or_default();
+    let apk_button = state.0.android_apk_url.as_deref().map(|u| format!(r##"<a class="btn alt" href="{}">Get Spice for Android</a>
+<p class="small">Don't have the app yet? Download and install it, then come back to this page and tap Open in the Spice app.</p>"##, esc(u))).unwrap_or_default();
     let html = format!(
         r##"<!doctype html>
 <html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -690,6 +697,7 @@ code {{ font-size: 15px; word-break: break-all; }}
 <main>
 <a class="btn" href="{app}">Open in the Spice app</a>
 <p class="small">If you have the Android app installed.</p>
+{apk_button}
 {web_button}
 <div class="card"><p class="small">Or in Spice: Settings → Sync → Sign in to sync → Enter details</p>
 <p>Server<br><code>{base}</code></p><p>Code<br><code>{code}</code></p></div>
