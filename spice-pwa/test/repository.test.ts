@@ -300,4 +300,20 @@ describe('Repository', () => {
     expect([i.name, i.nameKey]).toEqual(['Green apples', 'green apples'])
     expect(await repo.catalogFor('green apples')).not.toBeNull()
   })
+
+  /** A list someone shared read-only, as sync would store it. */
+  const sharedReadOnlyList = async () => {
+    await db.lists().upsert({ id: 'shared-ro', name: 'Family', nameKey: 'family', sortKey: 'b', sideActivityAt: null, createdAt: now, updatedAt: '', deleted: false, accountId: 'uBob', remoteId: 'l1', ownerName: 'Bob', canWrite: false })
+    return 'shared-ro'
+  }
+
+  it('the sweep leaves read-only lists to their owner', async () => {
+    const ro = await sharedReadOnlyList()
+    await db.items().upsert({ id: 'i1', listId: ro, state: 'CART', name: 'Bread', nameKey: 'bread', bundleName: null, notes: '', amount: null, unit: 'unit', sortKey: 'a', addedAt: now, stateChangedAt: now, createdAt: now, updatedAt: '', deleted: false })
+    await db.lists().upsert({ ...(await db.lists().get(ro))!, sideActivityAt: now })
+    now += 5 * hour
+    await repo.sweep(hour, true)
+    const it = (await db.items().get('i1'))!
+    expect([it.state, it.deleted]).toEqual(['CART', false])
+  })
 })

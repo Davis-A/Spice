@@ -103,6 +103,23 @@ class RepositoryTest {
         assertEquals(before, repo.catalogFor("milk")!!.lastBoughtAt)
     }
 
+    /** A list someone shared read-only, as sync would store it. */
+    private suspend fun sharedReadOnlyList(): String {
+        val id = "shared-ro"
+        db.lists().upsert(ShoppingList(id, "Family", "family", "b", null, now, "", accountId = "uBob", remoteId = "l1", ownerName = "Bob", canWrite = false))
+        return id
+    }
+
+    @Test fun sweepLeavesReadOnlyListsToTheirOwner() = runBlocking {
+        val ro = sharedReadOnlyList()
+        db.items().upsert(Item("i1", ro, ItemState.CART, "Bread", "bread", sortKey = "a", addedAt = now, stateChangedAt = now, createdAt = now, updatedAt = ""))
+        db.lists().upsert(db.lists().get(ro)!!.copy(sideActivityAt = now))
+        now += 5 * hour
+        repo.sweep(hour, autoClear = true)
+        assertEquals(ItemState.CART, db.items().get("i1")!!.state)
+        assertEquals(false, db.items().get("i1")!!.deleted)
+    }
+
     /** Deleting one bundle item must persist. */
     @Test fun deletingSingleBundleItemPersists() = runBlocking {
         val bundle = repo.createBundle("Pancakes")

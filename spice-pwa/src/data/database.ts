@@ -93,8 +93,11 @@ async function insertIgnore(tx: Tx, store: StoreName, rows: readonly { id: strin
 
 export class ListDao {
   constructor(private c: Ctx) {}
-  /** Not deleted, by sortKey. */
-  all() { return this.c.run(['lists'], false, async (tx) => live(await all<ShoppingList>(tx, 'lists')).sort(byKey)) }
+  /** Not deleted, by sortKey, then name (lists from different accounts can share a sort key). */
+  all() {
+    return this.c.run(['lists'], false, async (tx) =>
+      live(await all<ShoppingList>(tx, 'lists')).sort((a, b) => byKey(a, b) || (a.nameKey < b.nameKey ? -1 : a.nameKey > b.nameKey ? 1 : 0)))
+  }
   get(id: string) { return this.c.run(['lists'], false, (tx) => one<ShoppingList>(tx, 'lists', id)) }
   upsert(list: ShoppingList) { return this.c.run(['lists'], true, async (tx) => { await tx.objectStore('lists').put(list) }) }
   upsertAll(lists: readonly ShoppingList[]) {

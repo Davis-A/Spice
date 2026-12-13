@@ -381,6 +381,19 @@ export function CheckBadge({ onClick }: { onClick: () => void }) {
   )
 }
 
+/**
+ * In place of the tick on an item from a list shared with you read-only: a quiet padlock, not a button. Shown on
+ * every tab, whether or not the tick is.
+ */
+export function PadlockBadge() {
+  const { colors } = useTheme()
+  return (
+    <div aria-label="Read only" style={{ width: '56px', height: '66px', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+      <Icon name="LockOutlined" size={16} color={withAlpha(colors.text3, 0.55)} />
+    </div>
+  )
+}
+
 /** Full-bleed coloured empty state. */
 export function EmptyState({ color, icon, title, body, height }: {
   color: string

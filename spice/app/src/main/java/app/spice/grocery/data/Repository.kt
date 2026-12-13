@@ -306,6 +306,8 @@ class Repository(
         val now = clock()
         var nextDue: Long? = null
         for (list in lists.all()) {
+            // A list shared with you read-only is swept by its owner, not here.
+            if (!list.canWrite) continue
             val t = list.sideActivityAt ?: continue
             if (now - t < inactiveMs) {
                 nextDue = minOf(nextDue ?: Long.MAX_VALUE, t + inactiveMs)

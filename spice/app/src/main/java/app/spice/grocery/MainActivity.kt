@@ -76,7 +76,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun takeInvite(i: android.content.Intent?) {
-        Invite.fromUri(i?.data)?.let { app.sync.pendingInvite.value = it }
+        // When Android restarts the app from its existing task (from recents or the launcher, after the process was
+        // stopped), it hands back the intent that first started it: an invite link already dealt with. Take each
+        // link once.
+        if (i == null || i.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val invite = Invite.fromUri(i.data) ?: return
+        val seen = getSharedPreferences("intents", MODE_PRIVATE)
+        if (seen.getString("lastInvite", null) == i.dataString) return
+        seen.edit().putString("lastInvite", i.dataString).apply()
+        app.sync.pendingInvite.value = invite
     }
 
     private var debugScan: ((PendingBarcode) -> Unit)? = null

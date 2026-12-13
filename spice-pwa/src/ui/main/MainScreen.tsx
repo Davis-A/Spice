@@ -9,7 +9,7 @@ import { useObservable } from '../common/hooks'
 import { useBackHandler } from '../common/back'
 import { Brand, selectionBar, statusBar, toolbar, useSp, useTheme } from '../theme'
 import {
-  CheckBadge, EmptyState, Icon, IconButton, ItemRowContent, SectionHeader, Snackbar, SwipeRow, itemSubtitle, text,
+  CheckBadge, EmptyState, Icon, IconButton, ItemRowContent, PadlockBadge, SectionHeader, Snackbar, SwipeRow, itemSubtitle, text,
   useStatusBar, type SwipeAction, type SwipeDir, type SwipeHandle,
 } from '../common/components'
 import {
@@ -70,6 +70,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   const selection = useObservable(vm.selection)
   const buyCounts = useObservable(vm.buyCounts)
   const syncOn = useObservable(vm.syncOn)
+  const listsById = useObservable(vm.listsById)
   const { colors } = useTheme()
 
   const tabs = useMemo(() => (settings.nextTimeEnabled ? [NEXT, BUY, CART] : [BUY, CART]), [settings.nextTimeEnabled])
@@ -168,7 +169,9 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
     [addOpen, addText, catalog, pendingBarcode],
   )
   const tabItems = (t: Tab) => items.filter((i) => i.item.state === t.state)
-  const fabVisible = addOpen || selection.size > 0 || tab.id === 'BUY'
+  // No adding to a list shared with you read-only.
+  const canAdd = current?.canWrite !== false
+  const fabVisible = addOpen || selection.size > 0 || (tab.id === 'BUY' && canAdd)
   const fabMode: FabMode = selection.size > 0 && !addOpen ? 'SELECT_ALL' : !addOpen ? 'ADD' : !addText.trim() ? 'CLEAR' : 'CONFIRM'
   const lift = snack && !addOpen ? 48 : 0
 
@@ -201,6 +204,9 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
           {tabs.map((t) => (
             <div key={t.id} class="pager-page">
               <TabPage tab={t} items={tabItems(t)} settings={settings} selection={selection}
+                // No dragging in a list you can't edit.
+                reorderable={current?.canWrite !== false}
+                canWrite={(iv) => listsById.get(iv.item.listId)?.canWrite ?? true}
                 pull={syncOn ? { refreshing, onRefresh: async () => { setRefreshing(true); await vm.refresh(); setRefreshing(false) } } : null}
                 onSwipe={(iv, dir) => vm.swipe(iv, swipeOutcome(t, dir, settings))}
                 onOpen={(iv) => (selection.size > 0 ? vm.toggleSelect(iv.item.id) : onNavigate({ kind: 'editItem', id: iv.item.id }))}
@@ -276,7 +282,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
       )}
       {showMove && (
         <SingleChoiceDialog title="Move items"
-          options={[...(lists.length > 1 ? ['Another list'] : []), ...(settings.nextTimeEnabled ? ['Later'] : []), 'To buy', 'Trolley', 'New bundle']}
+          options={[...(vm.writableLists().some((l) => l.id !== current?.id) ? ['Another list'] : []), ...(settings.nextTimeEnabled ? ['Later'] : []), 'To buy', 'Trolley', 'New bundle']}
           selected={null} label={(o) => o} onDismiss={() => setShowMove(false)}
           onSelect={(o) => {
             setShowMove(false)
@@ -288,7 +294,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
           }} />
       )}
       {moveToListPick && (
-        <SingleChoiceDialog title="Choose a list" options={lists.filter((l) => l.id !== current?.id)} selected={null}
+        <SingleChoiceDialog title="Choose a list" options={vm.writableLists().filter((l) => l.id !== current?.id)} selected={null}
           label={(l) => displayName(l)} onDismiss={() => setMoveToListPick(false)}
           onSelect={(l) => { setMoveToListPick(false); vm.moveSelected('BUY', l.id) }} />
       )}
@@ -317,11 +323,13 @@ export async function share(_title: string, body: string) {
 
 // ------------------------------------------------------------------ tab pages
 
-function TabPage({ tab, items, settings, selection, pull, onSwipe, onOpen, onLongPress, onReorder }: {
+function TabPage({ tab, items, settings, selection, reorderable, canWrite, pull, onSwipe, onOpen, onLongPress, onReorder }: {
   tab: Tab
   items: ItemView[]
   settings: Settings
   selection: Set<string>
+  reorderable: boolean
+  canWrite: (iv: ItemView) => boolean
   pull: { refreshing: boolean; onRefresh: () => Promise<void> } | null
   onSwipe: (iv: ItemView, dir: SwipeDir) => void
   onOpen: (iv: ItemView) => void
@@ -333,7 +341,7 @@ function TabPage({ tab, items, settings, selection, pull, onSwipe, onOpen, onLon
     items.map((i) => ({ value: i, key: i.item.id, name: i.item.name, category: i.category, sortKey: i.item.sortKey, time: i.item.addedAt })),
     settings.sort, Date.now(), tab.id === 'BUY',
   ), [items, settings.sort, tab.id])
-  const canReorder = tab.id === 'BUY' && (settings.sort === 'CATEGORY' || settings.sort === 'MANUAL')
+  const canReorder = reorderable && tab.id === 'BUY' && (settings.sort === 'CATEGORY' || settings.sort === 'MANUAL')
   const scroller = useRef<HTMLDivElement>(null)
   const [right, left] = swipeActions(tab, settings)
 
@@ -364,9 +372,10 @@ function TabPage({ tab, items, settings, selection, pull, onSwipe, onOpen, onLon
   const renderEntry = (r: Extract<Row<ItemView>, { kind: 'entry' }>, drag?: Record<string, unknown>, dragging?: boolean) => {
     const iv = r.value
     const i = iv.item
+    const writable = canWrite(iv)
     return (
       <div style={{ boxShadow: dragging ? '0 8px 16px rgba(0,0,0,0.3)' : undefined, position: 'relative', zIndex: dragging ? 5 : undefined }}>
-        <SwipeRow left={left} right={right} enabled={selection.size === 0 && !dragging}
+        <SwipeRow left={left} right={right} enabled={selection.size === 0 && !dragging && writable}
           handle={(h) => { if (h) handles.current.set(i.id, h); else handles.current.delete(i.id) }}
           onSwiped={(dir) => onSwipe(iv, dir)}>
           <ItemRowContent originKey={i.id} title={iv.name}
@@ -375,10 +384,12 @@ function TabPage({ tab, items, settings, selection, pull, onSwipe, onOpen, onLon
             color={categoryColor(iv.category.colorIndex)}
             selected={selection.has(i.id)}
             onClick={() => onOpen(iv)}
-            onLongClick={canReorder ? null : () => onLongPress(iv)}
+            onLongClick={canReorder || !writable ? null : () => onLongPress(iv)}
             dragHandle={drag}
-            trailing={tab.id === 'BUY' && !settings.hideCheckButton && selection.size === 0
-              ? <CheckBadge onClick={() => handles.current.get(i.id)?.commit('RIGHT')} /> : null} />
+            // Read-only: a quiet padlock where the tick would be, whatever the tick setting.
+            trailing={!writable ? <PadlockBadge />
+              : tab.id === 'BUY' && !settings.hideCheckButton && selection.size === 0
+                ? <CheckBadge onClick={() => handles.current.get(i.id)?.commit('RIGHT')} /> : null} />
         </SwipeRow>
       </div>
     )

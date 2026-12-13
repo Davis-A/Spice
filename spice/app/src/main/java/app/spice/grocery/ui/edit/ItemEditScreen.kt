@@ -136,6 +136,13 @@ fun ItemEditRoute(nav: NavController, app: SpiceApp, isBundleItem: Boolean, id: 
     if (liveFields != null && liveFields != lastFields) lastFields = liveFields
     val fields = lastFields
     val categories by repo.observeCategories().collectAsState(initial = emptyList())
+    // An item on a list shared with you read-only: its name, quantity and notes are the owner's and stay as they
+    // are. Its category and barcodes come from your own catalogue, so those can still change.
+    val lists by remember { repo.observeLists() }.collectAsState(initial = emptyList())
+    val itemListId by remember(id, isBundleItem) {
+        if (isBundleItem) flowOf(null) else repo.observeItem(id).map { it?.listId }
+    }.collectAsState(initial = null)
+    val readOnly = !isBundleItem && lists.firstOrNull { it.id == itemListId }?.canWrite == false
     var categoryTick by remember { mutableIntStateOf(0) }
 
     fun update(transform: (EditFields) -> EditFields) {
@@ -242,7 +249,7 @@ fun ItemEditRoute(nav: NavController, app: SpiceApp, isBundleItem: Boolean, id: 
                         }
                         Spacer(Modifier.weight(1f))
                         var menu by remember { mutableStateOf(false) }
-                        Box {
+                        if (!readOnly) Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More", tint = Color.White) }
                             DropdownMenu(menu, { menu = false }) {
                                 DropdownMenuItem(text = { Text("Delete item") }, onClick = {
@@ -262,7 +269,7 @@ fun ItemEditRoute(nav: NavController, app: SpiceApp, isBundleItem: Boolean, id: 
                     Column(Modifier.padding(start = 30.dp, end = 110.dp, bottom = 34.dp)) {
                         Text("Name", style = roboto(Spice.sp(14f), FontWeight.Bold, Color.White))
                         Spacer(Modifier.height(6.dp))
-                        NameField(f.name) { newName -> if (newName.isNotBlank()) update { it.copy(name = newName.trim()) } }
+                        NameField(f.name, enabled = !readOnly) { newName -> if (newName.isNotBlank()) update { it.copy(name = newName.trim()) } }
                         Spacer(Modifier.height(14.dp))
                         Text(
                             category?.name ?: "",
@@ -284,22 +291,22 @@ fun ItemEditRoute(nav: NavController, app: SpiceApp, isBundleItem: Boolean, id: 
                         Text(
                             Units.formatAmount(f.amount ?: 1.0),
                             style = roboto(Spice.sp(19f), FontWeight.Normal, c.text1),
-                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { showNumpad = true }.padding(vertical = 8.dp, horizontal = 2.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable(enabled = !readOnly) { showNumpad = true }.padding(vertical = 8.dp, horizontal = 2.dp),
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
                             Units.word(f.unit),
                             style = roboto(Spice.sp(19f), FontWeight.Normal, c.text1),
-                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { showUnits = true }.padding(vertical = 8.dp, horizontal = 2.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable(enabled = !readOnly) { showUnits = true }.padding(vertical = 8.dp, horizontal = 2.dp),
                         )
                     }
                     Spacer(Modifier.height(18.dp))
                     SectionLabel("Notes", label)
                     Text(
-                        f.notes.ifEmpty { "Add a note" },
+                        f.notes.ifEmpty { if (readOnly) "None" else "Add a note" },
                         style = if (f.notes.isEmpty()) roboto(Spice.sp(19f), FontWeight.Normal, c.text3)
                         else roboto(Spice.sp(16f), FontWeight.Normal, c.text1),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).clickable { showNotes = true }.padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).clickable(enabled = !readOnly) { showNotes = true }.padding(vertical = 8.dp),
                     )
                     Spacer(Modifier.height(18.dp))
                     SectionLabel("Barcodes", label)
@@ -400,7 +407,7 @@ private fun SectionLabel(text: String, color: Color) {
 
 /** 25sp light white name field with a 1dp underline; saves 600ms after typing stops and on leaving. */
 @Composable
-private fun NameField(name: String, onSave: (String) -> Unit) {
+private fun NameField(name: String, enabled: Boolean = true, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(name) }
     LaunchedEffect(name) { if (name != text.trim()) text = name }
     LaunchedEffect(text) {
@@ -413,6 +420,7 @@ private fun NameField(name: String, onSave: (String) -> Unit) {
             value = text,
             onValueChange = { text = it },
             singleLine = true,
+            enabled = enabled,
             textStyle = roboto(Spice.sp(25f), FontWeight.Normal, Color.White),
             cursorBrush = SolidColor(Color.White),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),

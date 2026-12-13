@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -328,6 +329,20 @@ fun CheckBadge(onClick: () -> Unit) {
         Box(Modifier.size(17.dp).clip(CircleShape).background(app.spice.grocery.ui.theme.Brand.CheckBadge), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
         }
+    }
+}
+
+/**
+ * In place of the tick on an item from a list shared with you read-only: a quiet padlock, not a button. Shown on
+ * every tab, whether or not the tick is.
+ */
+@Composable
+fun PadlockBadge() {
+    Box(Modifier.width(56.dp).height(66.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            Icons.Outlined.Lock, "Read only",
+            tint = Spice.colors.text3.copy(alpha = 0.55f), modifier = Modifier.size(16.dp),
+        )
     }
 }
 

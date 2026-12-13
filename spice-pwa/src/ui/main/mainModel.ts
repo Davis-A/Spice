@@ -42,6 +42,7 @@ export class MainModel {
   readonly settings: Observable<Settings>
   readonly lists: Observable<ShoppingList[]>
   readonly currentList: State<ShoppingList | null>
+  readonly listsById: State<Map<string, ShoppingList>>
   readonly items = new State<ItemView[]>([])
   readonly buyCounts: State<Map<string, number>>
   readonly catalog: Observable<CatalogView[]>
@@ -69,6 +70,7 @@ export class MainModel {
       return ls.find((l) => l.id === id) ?? ls[0] ?? null
     })
     this.currentList.subscribe((l) => this.watchItems(l?.id ?? null))
+    this.listsById = combine([this.lists], () => new Map(this.lists.get().map((l) => [l.id, l])))
     const counts = this.repo.observeBuyCounts()
     this.buyCounts = combine([counts], () => new Map(counts.get().map((c) => [c.listId, c.n])))
     this.syncOn = combine([app.settings.syncConfig], () => app.settings.syncConfig.get() != null)
@@ -84,6 +86,16 @@ export class MainModel {
       return
     }
     this.itemsOff = this.repo.observeListItems(id).subscribe((v) => this.items.set(v))
+  }
+
+  /** False for an item on a list someone shared with you read-only. */
+  canWrite(item: ItemView): boolean {
+    return this.listsById.get().get(item.item.listId)?.canWrite ?? true
+  }
+
+  /** Lists items can be added to: yours, and those shared with you to edit. */
+  writableLists(): ShoppingList[] {
+    return this.lists.get().filter((l) => l.canWrite)
   }
 
   private get listId(): string | null {
@@ -259,6 +271,9 @@ export class MainModel {
   // ------------------------------------------------------------------ selection
 
   toggleSelect(id: string) {
+    // Items on read-only lists can't be moved or deleted, so they can't be selected either.
+    const iv = this.items.get().find((i) => i.item.id === id)
+    if (iv && !this.canWrite(iv)) return
     const s = new Set(this.selection.get())
     if (s.has(id)) s.delete(id)
     else s.add(id)

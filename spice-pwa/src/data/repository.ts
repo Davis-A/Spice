@@ -427,6 +427,8 @@ export class Repository {
       const now = this.clock()
       let nextDue: number | null = null
       for (const list of await t.lists.all()) {
+        // A list shared with you read-only is swept by its owner, not here.
+        if (!list.canWrite) continue
         const at = list.sideActivityAt
         if (at == null) continue
         if (now - at < inactiveMs) {

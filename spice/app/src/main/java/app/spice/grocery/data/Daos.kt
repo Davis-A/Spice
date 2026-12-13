@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ListDao {
-    @Query("SELECT * FROM lists WHERE deleted = 0 ORDER BY sortKey")
+    @Query("SELECT * FROM lists WHERE deleted = 0 ORDER BY sortKey, nameKey")
     fun observe(): Flow<List<ShoppingList>>
 
-    @Query("SELECT * FROM lists WHERE deleted = 0 ORDER BY sortKey")
+    @Query("SELECT * FROM lists WHERE deleted = 0 ORDER BY sortKey, nameKey")
     suspend fun all(): List<ShoppingList>
 
     @Query("SELECT * FROM lists WHERE id = :id")

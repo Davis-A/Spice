@@ -3,7 +3,8 @@
 // icon flies in from the tapped row, then the screen reveals circularly from the icon; closing reverses it.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { SpiceApp } from '../../app'
-import type { Barcode, Category } from '../../data/entities'
+import type { Barcode, BundleItem, Category, Item } from '../../data/entities'
+import type { Observable } from '../../data/observable'
 import { Units } from '../../data/entities'
 import { Seed } from '../../data/seed'
 import type { Navigator } from '../nav'
@@ -30,9 +31,15 @@ export function ItemEditRoute({ nav, app, isBundleItem, id }: { nav: Navigator; 
   const repo = app.repo
   const { colors } = useTheme()
   const sp = useSp()
-  const source = useMemo(() => (isBundleItem ? repo.observeBundleItem(id) : repo.observeItem(id)), [id, isBundleItem])
-  const live = useObservable(source as { get(): { name: string; notes: string; amount: number | null; unit: string; deleted: boolean } | null; subscribe(cb: (v: unknown) => void): () => void } as never) as
-    { name: string; notes: string; amount: number | null; unit: string; deleted: boolean } | null
+  const source = useMemo<Observable<Item | BundleItem | null>>(
+    () => (isBundleItem ? repo.observeBundleItem(id) : repo.observeItem(id)), [id, isBundleItem])
+  const live = useObservable(source)
+  // An item on a list shared with you read-only: its name, quantity and notes are the owner's and stay as they
+  // are. Its category and barcodes come from your own catalogue, so those can still change.
+  const listsObs = useMemo(() => repo.observeLists(), [])
+  const lists = useObservable(listsObs)
+  const itemListId = !isBundleItem && live && 'listId' in live ? live.listId : null
+  const readOnly = !isBundleItem && lists.find((l) => l.id === itemListId)?.canWrite === false
   const liveFields: EditFields | null = live && !live.deleted ? { name: live.name, notes: live.notes, amount: live.amount, unit: live.unit } : null
   // Sticky: after "Delete item" the row disappears, but the exit animation still needs its name and colour.
   const last = useRef<EditFields | null>(null)
@@ -175,14 +182,14 @@ export function ItemEditRoute({ nav, app, isBundleItem, id }: { nav: Navigator; 
           <div style={{ height: '56px', display: 'flex', alignItems: 'center' }}>
             <IconButton icon="ArrowBack" label="Back" onClick={close} />
             <div style={{ flex: 1 }} />
-            <div ref={moreRef}>
+            <div ref={moreRef} style={{ visibility: readOnly ? 'hidden' : undefined }}>
               <IconButton icon="MoreVert" label="More" onClick={() => setMenu(moreRef.current!.getBoundingClientRect())} />
             </div>
           </div>
           <div style={{ padding: '0 110px 34px 30px' }}>
             <div style={text(sp(14), 700, '#FFFFFF')}>Name</div>
             <div style={{ height: '6px' }} />
-            <NameField name={f.name} onSave={(n) => { if (n.trim()) update((e) => ({ ...e, name: n.trim() })) }} />
+            <NameField name={f.name} readOnly={readOnly} onSave={(n) => { if (n.trim()) update((e) => ({ ...e, name: n.trim() })) }} />
             <div style={{ height: '14px' }} />
             <div class="rp" onClick={() => setShowCategory(true)}
               style={text(sp(17), 400, '#FFFFFF', { display: 'block', width: 'fit-content', borderRadius: '4px', padding: '4px 0', cursor: 'pointer' })}>
@@ -194,14 +201,14 @@ export function ItemEditRoute({ nav, app, isBundleItem, id }: { nav: Navigator; 
         <div class="v-scroll" style={{ flex: 1, minHeight: 0, padding: '22px 16px 0 30px' }}>
           <SectionLabel text="Quantity" color={label} />
           <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-            <Tappable onClick={() => setShowNumpad(true)}><span style={text(sp(19), 400, colors.text1)}>{Units.formatAmount(f.amount ?? 1)}</span></Tappable>
+            <Tappable onClick={() => { if (!readOnly) setShowNumpad(true) }}><span style={text(sp(19), 400, colors.text1)}>{Units.formatAmount(f.amount ?? 1)}</span></Tappable>
             <div style={{ width: '10px' }} />
-            <Tappable onClick={() => setShowUnits(true)}><span style={text(sp(19), 400, colors.text1)}>{Units.word(f.unit)}</span></Tappable>
+            <Tappable onClick={() => { if (!readOnly) setShowUnits(true) }}><span style={text(sp(19), 400, colors.text1)}>{Units.word(f.unit)}</span></Tappable>
           </div>
           <div style={{ height: '18px' }} />
           <SectionLabel text="Notes" color={label} />
-          <div class="rp" onClick={() => setShowNotes(true)} style={{ borderRadius: '4px', padding: '8px 0', cursor: 'pointer', whiteSpace: 'pre-wrap' }}>
-            <span style={f.notes ? text(sp(16), 400, colors.text1) : text(sp(19), 400, colors.text3)}>{f.notes || 'Add a note'}</span>
+          <div class={readOnly ? undefined : 'rp'} onClick={() => { if (!readOnly) setShowNotes(true) }} style={{ borderRadius: '4px', padding: '8px 0', cursor: 'pointer', whiteSpace: 'pre-wrap' }}>
+            <span style={f.notes ? text(sp(16), 400, colors.text1) : text(sp(19), 400, colors.text3)}>{f.notes || (readOnly ? 'None' : 'Add a note')}</span>
           </div>
           <div style={{ height: '18px' }} />
           <SectionLabel text="Barcodes" color={label} />
@@ -295,7 +302,7 @@ function SectionLabel({ text: t, color }: { text: string; color: string }) {
 }
 
 /** 25sp white name field with a 1dp underline; saves 600ms after typing stops. */
-function NameField({ name, onSave }: { name: string; onSave: (n: string) => void }) {
+function NameField({ name, readOnly = false, onSave }: { name: string; readOnly?: boolean; onSave: (n: string) => void }) {
   const sp = useSp()
   const [value, setValue] = useState(name)
   useEffect(() => { if (name !== value.trim()) setValue(name) }, [name])
@@ -306,7 +313,7 @@ function NameField({ name, onSave }: { name: string; onSave: (n: string) => void
   }, [value])
   return (
     <div>
-      <input value={value} autoCapitalize="words" spellcheck={false} onInput={(e) => setValue((e.target as HTMLInputElement).value)}
+      <input value={value} readOnly={readOnly} autoCapitalize="words" spellcheck={false} onInput={(e) => setValue((e.target as HTMLInputElement).value)}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
         style={text(sp(25), 400, '#FFFFFF', { width: '100%', border: 'none', outline: 'none', background: 'transparent', padding: 0, caretColor: '#FFFFFF' })} />
       <div style={{ height: '4px' }} />

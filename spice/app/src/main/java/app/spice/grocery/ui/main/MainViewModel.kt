@@ -62,6 +62,15 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
         if (id == null) flowOf(emptyList()) else repo.observeListItems(id)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val listsById: StateFlow<Map<String, ShoppingList>> = lists.map { ls -> ls.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** False for an item on a list someone shared with you read-only. */
+    fun canWrite(item: ItemView): Boolean = listsById.value[item.item.listId]?.canWrite ?: true
+
+    /** Lists items can be added to: yours, and those shared with you to edit. */
+    fun writableLists(): List<ShoppingList> = lists.value.filter { it.canWrite }
+
     val buyCounts = repo.observeBuyCounts().map { l -> l.associate { it.listId to it.n } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
@@ -228,7 +237,12 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
 
     // ------------------------------------------------------------------ selection
 
-    fun toggleSelect(id: String) { selection.value = selection.value.let { if (id in it) it - id else it + id } }
+    fun toggleSelect(id: String) {
+        // Items on read-only lists can't be moved or deleted, so they can't be selected either.
+        val iv = items.value.firstOrNull { it.item.id == id }
+        if (iv != null && !canWrite(iv)) return
+        selection.value = selection.value.let { if (id in it) it - id else it + id }
+    }
     fun clearSelection() { selection.value = emptySet() }
 
     fun deleteSelected() = viewModelScope.launch {

@@ -122,6 +122,7 @@ import app.spice.grocery.data.Settings
 import app.spice.grocery.data.SortMethod
 import app.spice.grocery.data.Units
 import app.spice.grocery.ui.common.CheckBadge
+import app.spice.grocery.ui.common.PadlockBadge
 import app.spice.grocery.ui.common.HoldToDrag
 import app.spice.grocery.ui.common.TileShape
 import app.spice.grocery.ui.common.ConfirmDialog
@@ -183,6 +184,7 @@ fun MainScreen(
     val selection by vm.selection.collectAsState()
     val buyCounts by vm.buyCounts.collectAsState()
     val syncOn by vm.syncOn.collectAsState()
+    val listsById by vm.listsById.collectAsState()
     var refreshing by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -327,6 +329,9 @@ fun MainScreen(
                         items = items.filter { it.item.state == t.state },
                         settings = settings,
                         selection = selection,
+                        // No dragging in a list you can't edit.
+                        reorderable = current?.canWrite != false,
+                        canWrite = { iv -> listsById[iv.item.listId]?.canWrite ?: true },
                         onSwipe = { iv, dir -> vm.swipe(iv, swipeOutcome(t, dir, settings)) },
                         onOpen = { iv -> if (selection.isNotEmpty()) vm.toggleSelect(iv.item.id) else onNavigate(Nav.EditItem(iv.item.id)) },
                         onLongPress = { iv -> vm.toggleSelect(iv.item.id) },
@@ -372,7 +377,9 @@ fun MainScreen(
             )
 
             // FAB: only on BUY LIST, or select-all in selection mode.
-            val fabVisible = addOpen || selection.isNotEmpty() || tab == Tab.BUY
+            // No adding to a list shared with you read-only.
+            val canAdd = current?.canWrite != false
+            val fabVisible = addOpen || selection.isNotEmpty() || (tab == Tab.BUY && canAdd)
             val snackShowing = snackbar.currentSnackbarData != null
             val fabLift by animateDpAsState(if (snackShowing && !addOpen) 48.dp else 0.dp, tween(200), label = "lift")
             if (fabVisible) {
@@ -443,7 +450,7 @@ fun MainScreen(
     }
     if (showMove) {
         val opts = buildList {
-            if (lists.size > 1) add("Another list")
+            if (vm.writableLists().any { it.id != current?.id }) add("Another list")
             if (settings.nextTimeEnabled) add("Later")
             add("To buy"); add("Trolley"); add("New bundle")
         }
@@ -459,7 +466,7 @@ fun MainScreen(
         }
     }
     if (moveToListPick) {
-        SingleChoiceDialog("Choose a list", lists.filter { it.id != current?.id }, null, { it.displayName }, onDismiss = { moveToListPick = false }) { l ->
+        SingleChoiceDialog("Choose a list", vm.writableLists().filter { it.id != current?.id }, null, { it.displayName }, onDismiss = { moveToListPick = false }) { l ->
             moveToListPick = false; vm.moveSelected(ItemState.BUY, l.id)
         }
     }
@@ -511,6 +518,8 @@ private fun TabPage(
     items: List<ItemView>,
     settings: Settings,
     selection: Set<String>,
+    reorderable: Boolean,
+    canWrite: (ItemView) -> Boolean,
     onSwipe: (ItemView, SwipeDir) -> Unit,
     onOpen: (ItemView) -> Unit,
     onLongPress: (ItemView) -> Unit,
@@ -540,7 +549,7 @@ private fun TabPage(
         )
     }
     var local by remember(rows) { mutableStateOf(rows) }
-    val canReorder = tab == Tab.BUY && (settings.sort == SortMethod.CATEGORY || settings.sort == SortMethod.MANUAL)
+    val canReorder = reorderable && tab == Tab.BUY && (settings.sort == SortMethod.CATEGORY || settings.sort == SortMethod.MANUAL)
     val listState = rememberLazyListState()
     // Scroll to a newly added item, showing its section header too.
     var knownIds by remember(tab) { mutableStateOf<Set<String>?>(null) }
@@ -578,10 +587,11 @@ private fun TabPage(
                 is SRow.Entry -> item(key = r.key) {
                     ReorderableItem(reorder, key = r.key, enabled = canReorder) { dragging ->
                         val iv = r.value
+                        val writable = canWrite(iv)
                         val state = rememberSwipeRowState(iv.item.id)
                         SwipeRow(
                             state, left = leftAction, right = rightAction,
-                            enabled = selection.isEmpty(),
+                            enabled = selection.isEmpty() && writable,
                             onSwiped = { dir -> onSwipe(iv, dir) },
                             modifier = Modifier.then(if (dragging) Modifier.shadow(8.dp) else Modifier),
                         ) {
@@ -597,7 +607,7 @@ private fun TabPage(
                                 // Hold + drag moves the item (into another category in Category sort);
                                 // hold + release without moving toggles multi-selection (review 3).
                                 // One detector handles tap, hold and drag so they can't fight (HoldToDrag).
-                                onLongClick = if (canReorder) null else ({ onLongPress(iv) }),
+                                onLongClick = if (canReorder || !writable) null else ({ onLongPress(iv) }),
                                 rowGesture = if (canReorder) { tap, interactions -> Modifier.draggableHandle(
                                     interactionSource = interactions,
                                     dragGestureDetector = HoldToDrag(tap, interactions),
@@ -623,7 +633,10 @@ private fun TabPage(
                                         dragMoved = false
                                     },
                                 ) } else null,
-                                trailing = if (tab == Tab.BUY && !settings.hideCheckButton && selection.isEmpty()) {
+                                trailing = if (!writable) {
+                                    // Read-only: a quiet padlock where the tick would be, whatever the tick setting.
+                                    { PadlockBadge() }
+                                } else if (tab == Tab.BUY && !settings.hideCheckButton && selection.isEmpty()) {
                                     { CheckBadge { state.commit(SwipeDir.RIGHT) } }
                                 } else null,
                             )
