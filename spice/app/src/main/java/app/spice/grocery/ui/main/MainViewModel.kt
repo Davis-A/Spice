@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** A snackbar request; [undo] non-null shows UNDO. */
+enum class SyncPending { PENDING, FAILED }
+
 /** [long]: news worth more than the usual 2 seconds (e.g. a list no longer shared with you). */
 data class Toast(val message: String, val undo: UndoToken? = null, val action: String? = null, val onAction: (() -> Unit)? = null, val long: Boolean = false)
 
@@ -122,6 +124,14 @@ class MainViewModel(private val app: SpiceApp) : ViewModel() {
 
     /** Signed in to a sync server: pull-to-refresh is only offered then. */
     val syncOn = app.settings.syncConfig.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /**
+     * Changes the server hasn't confirmed yet (only when signed in): [SyncPending.PENDING] while waiting or syncing,
+     * [SyncPending.FAILED] when the last attempt didn't get through (until the next one starts); null when nothing waits.
+     */
+    val syncPending: StateFlow<SyncPending?> = combine(app.sync.pending, app.sync.status) { p, s ->
+        if (!p) null else if (s.error != null && !s.running) SyncPending.FAILED else SyncPending.PENDING
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Pull to refresh: sync now, and say so if it didn't work. */
     suspend fun refresh() {

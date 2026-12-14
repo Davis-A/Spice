@@ -63,6 +63,11 @@ export class MainModel {
   readonly bundles: Observable<Bundle[]>
   /** Signed in to a sync server: pull-to-refresh is only offered then. */
   readonly syncOn: State<boolean>
+  /**
+   * Changes the server hasn't confirmed yet (only when signed in): 'pending' while waiting or syncing, 'failed' when
+   * the last attempt didn't get through (until the next one starts); null when there's nothing waiting.
+   */
+  readonly syncPending: State<'pending' | 'failed' | null>
   readonly selection = new State<Set<string>>(new Set())
   readonly toasts = new State<Toast | null>(null)
   private itemsOff: (() => void) | null = null
@@ -101,6 +106,11 @@ export class MainModel {
     const counts = this.repo.observeBuyCounts()
     this.buyCounts = combine([counts], () => new Map(counts.get().map((c) => [c.listId, c.n])))
     this.syncOn = combine([app.settings.syncConfig], () => app.settings.syncConfig.get() != null)
+    this.syncPending = combine<'pending' | 'failed' | null>([app.sync.pending, app.sync.status], () => {
+      if (!app.sync.pending.get()) return null
+      const s = app.sync.status.get()
+      return s.error != null && !s.running ? 'failed' : 'pending'
+    })
   }
 
   private watchItems(v: View) {

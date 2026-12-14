@@ -1,5 +1,7 @@
 // Port of Jmap.kt: a minimal JMAP (RFC 8620) client for the Spice capabilities, over fetch.
 
+import { APP_VERSION } from '../update'
+
 export type JsonObject = Record<string, unknown>
 
 export const Jmap = {
@@ -103,7 +105,8 @@ export class JmapClient {
   async call(calls: readonly Call[], using: readonly string[] = Jmap.USING): Promise<Reply[]> {
     if (calls.length === 0) return []
     const s = await this.session()
-    const req = { using, methodCalls: calls.map((c) => [c.name, c.args, c.id]) }
+    // Which app and build sent this, for the server's log (other JMAP servers ignore unknown properties).
+    const req = { using, client: 'web', client_git_version: APP_VERSION, methodCalls: calls.map((c) => [c.name, c.args, c.id]) }
     const body = await this.execute(s.apiUrl, { method: 'POST', body: JSON.stringify(req), headers: { 'Content-Type': 'application/json' } })
     const responses = (JSON.parse(body) as JsonObject).methodResponses as [string, JsonObject, string][]
     return responses.map(([name, args, id]) => new Reply(name, args, id))

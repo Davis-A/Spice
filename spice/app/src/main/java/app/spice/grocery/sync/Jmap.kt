@@ -97,6 +97,9 @@ class JmapClient(baseUrl: String, private val token: String, private val http: O
         val s = session()
         val req = buildJsonObject {
             put("using", buildJsonArray { using.forEach { add(JsonPrimitive(it)) } })
+            // Which app and build sent this, for the server's log (other JMAP servers ignore unknown properties).
+            put("client", JsonPrimitive("android"))
+            put("client_git_version", JsonPrimitive(app.spice.grocery.BuildConfig.GIT_VERSION))
             put("methodCalls", buildJsonArray {
                 calls.forEach { c -> add(buildJsonArray { add(JsonPrimitive(c.name)); add(c.args); add(JsonPrimitive(c.id)) }) }
             })

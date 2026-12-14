@@ -1145,6 +1145,7 @@ async fn invite_page_offers_the_app_and_the_web_app() {
         7,
         Some("https://me.github.io/Spice/".into()),
         Some("https://files.example.net/spice-latest-release.apk".into()),
+        true,
     ));
     let (_, page) = get(web, "/join?code=ABCD-EFGH&group=1").await;
     assert!(page.contains("Open in Spice for the web"));
@@ -1201,4 +1202,26 @@ async fn combined_lists_are_private_and_checked() {
     t.share(&a, "list0001", &b, Some(true));
     let r = t.one(&b, "CombinedList/get", json!({"accountId": a.id})).await;
     assert!(r.get("error").is_some(), "{r}");
+}
+
+/// Something created and destroyed since a client's state is still reported as destroyed: the client may have created
+/// it itself (pushed, then cut short before fetching), and must hear that someone else deleted it.
+#[tokio::test]
+async fn created_then_destroyed_is_reported_as_destroyed() {
+    let t = T::new();
+    let a = t.user("alice");
+    let acc = &a.id;
+    let r =
+        t.one(&a, "ShoppingList/set", json!({"accountId": acc, "create": {"list-main-0001": {"name": "Main"}}})).await;
+    let since = r["newState"].as_str().unwrap().to_string();
+    t.one(
+        &a,
+        "ListItem/set",
+        json!({"accountId": acc, "create": {"item-milk-0001": item("list-main-0001", "Milk", "buy")}}),
+    )
+    .await;
+    t.one(&a, "ListItem/set", json!({"accountId": acc, "destroy": ["item-milk-0001"]})).await;
+    let ch = t.one(&a, "ListItem/changes", json!({"accountId": acc, "sinceState": since})).await;
+    assert_eq!(ch["created"], json!([]), "{ch}");
+    assert_eq!(ch["destroyed"], json!(["item-milk-0001"]), "{ch}");
 }

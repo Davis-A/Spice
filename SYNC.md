@@ -97,7 +97,10 @@ expire_days = 7
 
 Standard JMAP Core: session at `/.well-known/jmap`, API at `/jmap`, push at `/eventsource`. Auth is
 `Authorization: Bearer <token>`. Implemented methods: `Core/echo`, and `Foo/get`, `Foo/changes`, `Foo/set`
-for every type below. Result references (`#ids` with `resultOf`/`path`, including `*`) and `#creationId`
+for every type below. The apps also put `"client"` (`android` or `web`) and `"client_git_version"` (the commit they
+were built from) in each request; the server logs them, and other JMAP servers ignore unknown properties. With
+`log_updates` (the default) the server logs every request containing a `/set` in full, plus anything it refused.
+Result references (`#ids` with `resultOf`/`path`, including `*`) and `#creationId`
 references work. `/query`, blobs and upload/download are not implemented; lists are small, so clients fetch
 everything.
 
@@ -195,7 +198,9 @@ One SQLite file. Every object is a JSON row in `objects`, keyed by (account, typ
 * `parent_id`, which holds `ListItem.listId` so sharing can be checked without parsing JSON.
 
 A type's state string is the last modseq written to that type. `/changes` is "rows with `changed_modseq` >
-since", classed as created, updated or destroyed. Tombstones older than 90 days are purged daily. Purging
+since", classed as created, updated or destroyed. Something created *and* destroyed since then is still listed under
+`destroyed` (RFC 8620 allows either): the client may have created it itself and sent it without fetching since,
+so it has it and must hear that it's gone. Tombstones older than 90 days are purged daily. Purging
 raises the type's purge floor, and older states get `cannotCalculateChanges`.
 
 `shares(account, list, sharee, may_write)` is plain SQL. Use the CLI rather than editing it by hand, because it
@@ -220,6 +225,13 @@ also bumps the reset points.
 * **When it syncs:** 5 s after a local change (longer than the undo snackbar, so an undone delete never leaves
   the phone), immediately on an EventSource `StateChange` while the app is open, on resume, and every 15
   minutes via WorkManager when there's a network.
+* **Leaving the app with changes unsent** (switching away, locking the phone, closing it): they're sent at once
+  with a send-only *flush* (one request, no fetch), since the app may be frozen or ended any moment. Android also
+  queues a one-off WorkManager sync for when there's a network, so the changes go even if the process is ended.
+  The web app gets a short window after the page is hidden (browsers mark it hidden ~0.75 s after switching away).
+* **After a failed sync** with changes still waiting, it retries after 15 s, doubling up to 5 minutes.
+* **Pending indicator:** a small spinner beside ⋮ while the outbox isn't empty (changes not sent, or sent and not
+  yet answered): orange normally, red after a failed attempt until the next one starts.
 * **Settings → Sync:** sign in with an invite (see "Signing in"), status, sync now, add a device, invite people
   (admins), disconnect. Disconnecting
   keeps your own data and removes lists other people shared with you. Typing a raw token (from

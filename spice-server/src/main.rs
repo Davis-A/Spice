@@ -112,6 +112,7 @@ fn run(cfg: &Config, args: &[String]) -> Result<(), String> {
                     cfg.invite_expire_days,
                     cfg.web_app_url.clone(),
                     cfg.android_apk_url.clone(),
+                    cfg.log_updates,
                 );
                 // Purge 90-day-old tombstones once a day.
                 let st = state.clone();

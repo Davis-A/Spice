@@ -1,7 +1,10 @@
 package app.spice.grocery.sync
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -69,6 +73,18 @@ class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, priv
     private var foreground = false
     private lateinit var scope: CoroutineScope
 
+    private val _pending = MutableStateFlow(false)
+
+    /**
+     * Local changes the server hasn't confirmed yet: not sent, or sent and waiting for the reply (entries leave the
+     * change log only once the server has answered). Only ever true when signed in. The main screen shows a small
+     * indicator while it's true.
+     */
+    val pending: StateFlow<Boolean> = _pending.asStateFlow()
+
+    /** After a failed sync with changes still to send: the next retry's delay (doubles up to [RETRY_MAX_MS]). */
+    private var retryMs = RETRY_MS
+
     fun start(scope: CoroutineScope) {
         this.scope = scope
         scope.launch {
@@ -80,15 +96,34 @@ class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, priv
         // Local edits: wait out the undo snackbar so a quick undo never reaches the server.
         scope.launch { db.changeLog().observeLatest().drop(1).collect { request(LOCAL_DELAY_MS) } }
         scope.launch { requests.collectLatest { d -> delay(d); scope.launch { syncNow() } } }
+        scope.launch {
+            combine(app.settings.syncConfig, db.changeLog().observeCount()) { c, n -> c != null && n > 0 }
+                .collect { _pending.value = it }
+        }
     }
 
     fun request(delayMs: Long = 0) {
         requests.tryEmit(delayMs)
     }
 
+    private fun engineFor(c: SyncConfig): SyncEngine =
+        engine?.takeIf { it.first == c }?.second ?: SyncEngine(db, JmapClient(c.url, c.token), hlc).also { engine = c to it }
+
+    /** Send local changes now, without fetching (see [SyncEngine.flush]). Failures wait for the next sync. */
+    suspend fun flushNow() = mutex.withLock {
+        val c = app.settings.syncConfig.first() ?: return@withLock
+        try {
+            engineFor(c).flush()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Offline or the like: the changes stay queued (WorkManager's one-off sync picks them up).
+        }
+    }
+
     suspend fun syncNow(): Boolean = mutex.withLock {
         val c = app.settings.syncConfig.first() ?: return false
-        val eng = engine?.takeIf { it.first == c }?.second ?: SyncEngine(db, JmapClient(c.url, c.token), hlc).also { engine = c to it }
+        val eng = engineFor(c)
         _status.update { it.copy(running = true) }
         try {
             val r = eng.sync()
@@ -106,12 +141,19 @@ class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, priv
             }
             if (r.pulled > 0) SweepScheduler.reschedule(app)
             if (foreground && push == null) listen()
+            retryMs = RETRY_MS
             true
         } catch (e: CancellationException) {
             _status.update { it.copy(running = false) }
             throw e
         } catch (e: Exception) {
             _status.update { it.copy(running = false, error = e.message ?: e.javaClass.simpleName) }
+            // Changes still waiting (offline, a dropped connection, the server restarting): try again soon, backing
+            // off, rather than leaving them for the 15-minute background sync.
+            if (db.changeLog().count() > 0) {
+                request(retryMs)
+                retryMs = (retryMs * 2).coerceAtMost(RETRY_MAX_MS)
+            }
             false
         }
     }
@@ -203,6 +245,15 @@ class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, priv
 
     fun onBackground() {
         foreground = false
+        // Leaving the app with changes not yet sent: send them now, without waiting out the undo snackbar (it's gone).
+        // Android may freeze or end the process any moment, so WorkManager also gets a one-off sync to run as soon as
+        // there's a network, whatever happens to the process.
+        scope.launch {
+            if (_pending.value || (app.settings.syncConfig.first() != null && db.changeLog().count() > 0)) {
+                SyncWorker.flush(app)
+                flushNow()
+            }
+        }
         push?.cancel(); push = null
     }
 
@@ -223,12 +274,16 @@ class SyncManager(private val app: SpiceApp, private val db: SpiceDatabase, priv
 
     companion object {
         const val LOCAL_DELAY_MS = 5_000L
+        const val RETRY_MS = 15_000L
+        const val RETRY_MAX_MS = 5 * 60_000L
     }
 }
 
 class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as SpiceApp
+        // Signed out since this was queued: nothing to do.
+        if (app.settings.syncConfig.first() == null) return Result.success()
         return if (app.sync.syncNow()) Result.success() else Result.retry()
     }
 
@@ -240,6 +295,15 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+
+        /** A one-off sync as soon as there's a network (retried with backoff if it fails): changes left unsent. */
+        fun flush(ctx: Context) {
+            val req = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniqueWork("$NAME-flush", ExistingWorkPolicy.REPLACE, req)
         }
 
         fun cancel(ctx: Context) = WorkManager.getInstance(ctx).cancelUniqueWork(NAME)

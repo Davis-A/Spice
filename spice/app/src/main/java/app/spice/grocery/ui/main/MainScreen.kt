@@ -64,6 +64,9 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -188,6 +191,7 @@ fun MainScreen(
     val buyCounts by vm.buyCounts.collectAsState()
     val combinedLists by vm.combinedLists.collectAsState()
     val viewTitle by vm.viewTitle.collectAsState()
+    val syncPending by vm.syncPending.collectAsState()
     val syncOn by vm.syncOn.collectAsState()
     val multiView by vm.multiView.collectAsState()
     val listsById by vm.listsById.collectAsState()
@@ -332,6 +336,7 @@ fun MainScreen(
         Box(Modifier.fillMaxSize().background(Spice.colors.listBg)) {
             Column(Modifier.fillMaxSize()) {
                 MainTopBar(
+                    syncPending = syncPending,
                     tab = tab, tabs = tabs, pagerPage = pager.currentPage,
                     counts = tabs.associateWith { t -> items.count { it.item.state == t.state } },
                     listName = viewTitle ?: current?.displayName ?: "",
@@ -703,6 +708,7 @@ private fun TabPage(
 
 @Composable
 private fun MainTopBar(
+    syncPending: SyncPending?,
     tab: Tab,
     tabs: List<Tab>,
     pagerPage: Int,
@@ -748,6 +754,7 @@ private fun MainTopBar(
                     ListDropdown(listMenu, { listMenu = false }, lists, currentListId, onSwitchList, onNewList)
                 }
                 var overflow by remember { mutableStateOf(false) }
+                syncPending?.let { SyncPendingSpinner(failed = it == SyncPending.FAILED) }
                 Box {
                     IconButton(onClick = { overflow = true }) { Icon(Icons.Default.MoreVert, "More", tint = Color.White) }
                     DropdownMenu(overflow, { overflow = false }) {
@@ -759,6 +766,20 @@ private fun MainTopBar(
         }
         TabStrip(tabs, pagerPage, counts, bar, onTab)
     }
+}
+
+/**
+ * A small spinner beside ⋮ while changes are waiting to reach the server: orange while waiting or syncing, red when
+ * the last attempt failed (it turns orange again when the retry starts).
+ */
+@Composable
+private fun SyncPendingSpinner(failed: Boolean) {
+    val c = if (failed) Brand.Delete else Brand.Next
+    val label = if (failed) "Changes not synced yet: couldn't reach the server" else "Changes waiting to sync"
+    CircularProgressIndicator(
+        color = c, trackColor = c.copy(alpha = 0.3f), strokeWidth = 2.dp,
+        modifier = Modifier.padding(end = 2.dp).size(14.dp).semantics { contentDescription = label },
+    )
 }
 
 @Composable

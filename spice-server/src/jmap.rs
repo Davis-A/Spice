@@ -715,8 +715,10 @@ impl<'a> Processor<'a> {
             }
             let fresh = created_ms > since;
             match (gone, fresh) {
-                (true, true) => continue,
-                (true, false) => destroyed.push(id),
+                // Created and destroyed since `since`: still reported as destroyed (RFC 8620 allows it). The client
+                // may have created it itself and pushed it without fetching since (a sync cut short after its push,
+                // or a send-only flush), so it has the object and must hear that it's gone.
+                (true, _) => destroyed.push(id),
                 (false, true) => created.push(id),
                 (false, false) => updated.push(id),
             }

@@ -62,6 +62,8 @@ pub struct Inner {
     pub web_app_url: Option<String>,
     /// Where the Android APK can be downloaded (the config's android_apk_url), for the invite page.
     pub android_apk_url: Option<String>,
+    /// Log every update request in full (the config's log_updates).
+    pub log_updates: bool,
     streams: Mutex<HashMap<String, usize>>,
     joins: Semaphore,
     failed_joins: Mutex<(u64, u64)>,
@@ -87,7 +89,7 @@ impl AppState {
     }
 
     pub fn with_public_url(conn: Connection, public_url: Option<String>) -> Self {
-        Self::configured(conn, public_url, 7, None, None)
+        Self::configured(conn, public_url, 7, None, None, true)
     }
 
     pub fn configured(
@@ -96,6 +98,7 @@ impl AppState {
         invite_days: i64,
         web_app_url: Option<String>,
         android_apk_url: Option<String>,
+        log_updates: bool,
     ) -> Self {
         let (tx, _) = broadcast::channel(256);
         AppState(Arc::new(Inner {
@@ -105,6 +108,7 @@ impl AppState {
             invite_days,
             web_app_url,
             android_apk_url,
+            log_updates,
             streams: Mutex::new(HashMap::new()),
             joins: Semaphore::new(4),
             failed_joins: Mutex::new((0, 0)),
@@ -311,7 +315,13 @@ async fn api(State(state): State<AppState>, auth: Auth, body: Bytes) -> Response
             for p in pushes {
                 let _ = inner.push.send(Arc::new(p));
             }
-            crate::util::log(format!("{who} {}", summarise(&req, &resp)));
+            let client = client_of(&req);
+            crate::util::log(format!("{who}{client} {}", summarise(&req, &resp)));
+            if inner.log_updates {
+                for line in update_lines(&req, &resp) {
+                    crate::util::log(format!("{who}{client} {line}"));
+                }
+            }
             for line in &fx.log {
                 crate::util::log(line);
             }
@@ -324,6 +334,59 @@ async fn api(State(state): State<AppState>, auth: Auth, body: Bytes) -> Response
         Ok(Err(e)) => internal(e),
         Err(e) => internal(e),
     }
+}
+
+/// " [android a790683]": the app and its version, as the request gives them (`client`, `client_git_version`;
+/// Spice's own additions, which other JMAP servers ignore). Empty for clients that don't say.
+fn client_of(req: &Value) -> String {
+    let field = |k: &str| {
+        req.get(k).and_then(Value::as_str).map(|s| crate::util::safe(&s.chars().take(40).collect::<String>()))
+    };
+    match (field("client"), field("client_git_version")) {
+        (None, None) => String::new(),
+        (c, v) => format!(" [{}]", [c, v].into_iter().flatten().collect::<Vec<_>>().join(" ")),
+    }
+}
+
+/// The longest request body logged in full; longer ones (a first upload) are cut, saying by how much.
+const MAX_LOGGED_BODY: usize = 256 * 1024;
+
+/// With log_updates: for a request that changes anything (any `/set`), the request itself, so the log shows exactly
+/// what changed, and anything the server refused, with why.
+fn update_lines(req: &Value, resp: &Value) -> Vec<String> {
+    let calls = req["methodCalls"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if !calls.iter().any(|c| c[0].as_str().is_some_and(|n| n.ends_with("/set"))) {
+        return Vec::new();
+    }
+    let mut body = req.to_string();
+    if body.len() > MAX_LOGGED_BODY {
+        let mut cut = MAX_LOGGED_BODY;
+        while !body.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        let more = body.len() - cut;
+        body.truncate(cut);
+        body.push_str(&format!("… ({more} more bytes)"));
+    }
+    let mut lines = vec![format!("update: {}", crate::util::safe(&body))];
+    for r in resp["methodResponses"].as_array().map(Vec::as_slice).unwrap_or_default() {
+        let refused: serde_json::Map<String, Value> = ["notCreated", "notUpdated", "notDestroyed"]
+            .iter()
+            .filter_map(|k| {
+                r[1].get(*k)
+                    .filter(|v| v.as_object().is_some_and(|m| !m.is_empty()))
+                    .map(|v| (k.to_string(), v.clone()))
+            })
+            .collect();
+        if !refused.is_empty() {
+            lines.push(format!(
+                "refused by {}: {}",
+                r[0].as_str().unwrap_or("?"),
+                crate::util::safe(&Value::Object(refused).to_string())
+            ));
+        }
+    }
+    lines
 }
 
 /// One line about a JMAP request for the log: what the device sent and what it was given.
@@ -830,5 +893,32 @@ pub async fn serve(
                 _ = idle => {}
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn client_and_update_lines() {
+        let req = json!({"using": [], "client": "web", "client_git_version": "a790683",
+            "methodCalls": [["ListItem/set", {"accountId": "u1", "update": {"i1": {"state": "cart"}}}, "0"],
+                            ["ListItem/changes", {"accountId": "u1", "sinceState": "3"}, "1"]]});
+        assert_eq!(client_of(&req), " [web a790683]");
+        assert_eq!(client_of(&json!({"client_git_version": "x\u{202E}y"})), " [x\\u{202e}y]");
+        assert_eq!(client_of(&json!({})), "");
+        let resp = json!({"methodResponses": [["ListItem/set", {"updated": {}, "notUpdated": {"i9": {"type": "notFound"}}}, "0"]]});
+        let lines = update_lines(&req, &resp);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].starts_with("update: {") && lines[0].contains(r#""state":"cart""#), "{}", lines[0]);
+        assert_eq!(lines[1], r#"refused by ListItem/set: {"notUpdated":{"i9":{"type":"notFound"}}}"#);
+        // Reads alone aren't updates.
+        let read = json!({"methodCalls": [["ListItem/get", {"accountId": "u1"}, "0"]]});
+        assert!(update_lines(&read, &json!({})).is_empty());
+        // Huge bodies are cut, saying by how much.
+        let big = json!({"methodCalls": [["ListItem/set", {"x": "é".repeat(MAX_LOGGED_BODY)}, "0"]]});
+        let l = &update_lines(&big, &json!({}))[0];
+        assert!(l.len() < MAX_LOGGED_BODY + 100 && l.ends_with("more bytes)"));
     }
 }

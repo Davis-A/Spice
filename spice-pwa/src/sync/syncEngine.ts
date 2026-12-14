@@ -64,6 +64,22 @@ export class SyncEngine {
     return { pulled, pushed, problems: [...this.problems], session: s, lost: [...this.lost] }
   }
 
+  /**
+   * Send local changes and nothing else: one request (plus the session, if not already known). For when the app is
+   * going away and may be frozen or closed any moment; the next full sync fetches whatever others changed. Safe
+   * without a fetch first: edits are field patches, and stale state changes are caught by expectedStates as usual.
+   * Does nothing before the first full sync (that uploads everything, and goes the normal way).
+   */
+  async flush(): Promise<number> {
+    this.problems = []
+    this.lost = []
+    const s = await this.client.session(false)
+    this.primary = s.primary
+    this.accounts = new Map(s.accounts.map((a) => [a.id, a]))
+    if ((await this.db.sync().state(this.primary, this.ad.lists.type)) == null) return 0
+    return this.push()
+  }
+
   private shared(accountId: string): Account | null {
     const a = this.accounts.get(accountId)
     return a && a.id !== this.primary ? a : null

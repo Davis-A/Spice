@@ -53,6 +53,22 @@ class SyncEngine(private val db: SpiceDatabase, private val client: JmapClient, 
         return Report(pulled, pushed, problems.toList(), s, lost.toList())
     }
 
+    /**
+     * Send local changes and nothing else: one request (plus the session, if not already known). For when the app is
+     * going away and may be frozen or ended any moment; the next full sync fetches whatever others changed. Safe
+     * without a fetch first: edits are field patches, and stale state changes are caught by expectedStates as usual.
+     * Does nothing before the first full sync (that uploads everything, and goes the normal way).
+     */
+    suspend fun flush(): Int {
+        problems.clear()
+        lost.clear()
+        val s = client.session(refresh = false)
+        primary = s.primary
+        accounts = s.accounts.associateBy { it.id }
+        if (sync.state(primary, ad.lists.type) == null) return 0
+        return push()
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun Adapter<*>.any() = this as Adapter<Any>
 

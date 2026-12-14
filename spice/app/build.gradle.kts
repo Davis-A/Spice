@@ -14,6 +14,14 @@ val releaseSigning: Properties? = Properties()
     .getProperty("spice.signing")
     ?.let { path -> Properties().apply { file(path).inputStream().use { load(it) } } }
 
+/** The commit this is built from ("a1b2c3d", "-dirty" with uncommitted changes in the app), sent to the server. */
+val gitVersion: String = runCatching {
+    fun git(vararg args: String) = providers.exec { commandLine("git", *args); isIgnoreExitValue = true }
+        .standardOutput.asText.get().trim()
+    val sha = git("rev-parse", "--short", "HEAD").ifEmpty { "dev" }
+    if (git("status", "--porcelain", "--", projectDir.path).isEmpty()) sha else "$sha-dirty"
+}.getOrDefault("dev")
+
 android {
     // Room's exported schemas, for the migration tests.
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
@@ -29,6 +37,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GIT_VERSION", "\"$gitVersion\"")
     }
 
     signingConfigs {
@@ -56,6 +65,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

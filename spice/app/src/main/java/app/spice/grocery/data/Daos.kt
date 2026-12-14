@@ -199,6 +199,7 @@ interface ChangeLogDao {
     @Query("DELETE FROM change_log WHERE entity = :entity AND rowId = :rowId AND seq <= :upTo")
     suspend fun clear(entity: String, rowId: String, upTo: Long = Long.MAX_VALUE)
     @Query("SELECT MAX(seq) FROM change_log") fun observeLatest(): Flow<Long?>
+    @Query("SELECT COUNT(*) FROM change_log") fun observeCount(): Flow<Int>
 }
 
 @Dao

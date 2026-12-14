@@ -15,6 +15,7 @@ struct File {
     public_url: Option<String>,
     web_app_url: Option<String>,
     android_apk_url: Option<String>,
+    log_updates: Option<bool>,
     listen: Option<String>,
     database: Option<String>,
     #[serde(default)]
@@ -35,6 +36,8 @@ pub struct Config {
     pub web_app_url: Option<String>,
     /// Where the Android app's APK can be downloaded, if anywhere: invite pages offer "Get Spice for Android".
     pub android_apk_url: Option<String>,
+    /// Log every update request in full, with anything refused (default on; `log_updates = false` turns it off).
+    pub log_updates: bool,
     pub listen: String,
     /// Resolved against the config file's directory.
     pub database: PathBuf,
@@ -101,6 +104,7 @@ impl Config {
             public_url: f.public_url.map(|u| u.trim_end_matches('/').to_string()),
             web_app_url: f.web_app_url,
             android_apk_url: f.android_apk_url,
+            log_updates: f.log_updates.unwrap_or(true),
             listen: f.listen.unwrap_or_else(|| "127.0.0.1:8787".into()),
             database: if db.is_absolute() { db } else { dir.join(db) },
             invite_expire_days: f.invites.expire_days.unwrap_or(7),
@@ -128,6 +132,9 @@ mod tests {
         let f: File = toml::from_str("web_app_url = \"https://me.github.io/Spice/\"\n").unwrap();
         assert_eq!(Config::from_file(f, None).web_app_url.as_deref(), Some("https://me.github.io/Spice/"));
         assert_eq!(c.android_apk_url, None);
+        assert!(c.log_updates);
+        let f: File = toml::from_str("log_updates = false\n").unwrap();
+        assert!(!Config::from_file(f, None).log_updates);
         let f: File = toml::from_str("android_apk_url = \"https://files.example.net/spice.apk\"\n").unwrap();
         assert_eq!(Config::from_file(f, None).android_apk_url.as_deref(), Some("https://files.example.net/spice.apk"));
         assert!(toml::from_str::<File>("pubic_url = \"typo\"").is_err(), "typos are errors");

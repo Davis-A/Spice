@@ -261,6 +261,21 @@ describe.skipIf(!enabled)('sync end to end', () => {
     expect(decodeRefs((await first(bob2.repo.observeCombinedLists()))[0].lists)).toEqual([{ accountId: 'self', listId: Seed.MAIN_LIST_ID }])
   })
 
+  it('leaving the app sends changes at once; a delete elsewhere still reaches a device that only sent', async () => {
+    await alice1.repo.addItem(Seed.MAIN_LIST_ID, 'BUY', 'Flushed', true)
+    expect(await alice1.db.changeLog().count()).toBeGreaterThan(0)
+    // What going to the background does: send only, no fetch.
+    await alice1.sync.flushNow()
+    expect(await alice1.db.changeLog().count()).toBe(0)
+    expect(alice1.sync.pending.get()).toBe(false)
+    // The other device sees it and deletes it; the first one, which never fetched after its send, must hear of it.
+    await sync(alice2)
+    await alice2.repo.deleteItem((await item(alice2, 'Flushed')).id)
+    await sync(alice2)
+    await sync(alice1)
+    expect((await items(alice1)).map((i) => i.name)).not.toContain('Flushed')
+  })
+
   it('a device invite made in the app signs in another device', async () => {
     const [link, made] = await alice1.sync.makeInvite(false, false)
     expect(made.code.length).toBeGreaterThan(0)

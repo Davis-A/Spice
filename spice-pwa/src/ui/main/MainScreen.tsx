@@ -8,7 +8,7 @@ import { ALL_LISTS, COMBINED_PREFIX, type Settings } from '../../data/settings'
 import type { ShoppingList } from '../../data/entities'
 import { useObservable } from '../common/hooks'
 import { useBackHandler } from '../common/back'
-import { Brand, selectionBar, statusBar, toolbar, useSp, useTheme } from '../theme'
+import { Brand, selectionBar, statusBar, toolbar, useSp, useTheme, withAlpha } from '../theme'
 import {
   CheckBadge, EmptyState, Icon, IconButton, ItemRowContent, PadlockBadge, SectionHeader, Snackbar, SwipeRow, itemSubtitle, text,
   useStatusBar, type SwipeAction, type SwipeDir, type SwipeHandle,
@@ -74,6 +74,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   const viewTitle = useObservable(vm.viewTitle)
   const count = (ids: Iterable<string>) => [...ids].reduce((sum, id) => sum + (buyCounts.get(id) ?? 0), 0)
   const syncOn = useObservable(vm.syncOn)
+  const syncPending = useObservable(vm.syncPending)
   const multiView = useObservable(vm.multiView)
   const listsById = useObservable(vm.listsById)
   // "Add to which list?" in the All lists view: what to do with the list chosen.
@@ -215,7 +216,7 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
     <div style={{ position: 'absolute', inset: 0, background: colors.listBg, overflow: 'hidden', isolation: 'isolate' }}>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
         <MainTopBar
-          tab={tab} tabs={tabs} page={page}
+          tab={tab} tabs={tabs} page={page} syncPending={syncPending}
           counts={new Map(tabs.map((t) => [t.id, tabItems(t).length]))}
           listName={viewTitle ?? (current ? displayName(current) : '')}
           // The list menu: All lists, your combined lists, then each list.
@@ -562,11 +563,12 @@ function PullToRefresh({ scroller, config, children }: {
 
 // ------------------------------------------------------------------ top bar
 
-function MainTopBar({ tab, tabs, page, counts, listName, lists, currentListId, selectionCount, allSelected, onMenu, onTab,
+function MainTopBar({ tab, tabs, page, syncPending, counts, listName, lists, currentListId, selectionCount, allSelected, onMenu, onTab,
   onSwitchList, onNewList, onSend, onSort, onClearSelection, onMoveSelection, onDeleteSelection }: {
   tab: Tab
   tabs: Tab[]
   page: number
+  syncPending: 'pending' | 'failed' | null
   counts: Map<string, number>
   listName: string
   lists: MenuEntry[]
@@ -610,6 +612,7 @@ function MainTopBar({ tab, tabs, page, counts, listName, lists, currentListId, s
                 <Icon name="ArrowDropDown" color="#FFFFFF" />
               </div>
             </div>
+            {syncPending && <SyncPending failed={syncPending === 'failed'} />}
             <div ref={moreRef}>
               <IconButton icon="MoreVert" label="More" onClick={() => setOverflow(moreRef.current!.getBoundingClientRect())} />
             </div>
@@ -625,6 +628,20 @@ function MainTopBar({ tab, tabs, page, counts, listName, lists, currentListId, s
         </DropdownMenu>
       )}
     </div>
+  )
+}
+
+/**
+ * A small spinner beside ⋮ while changes are waiting to reach the server: orange while waiting or syncing, red when
+ * the last attempt failed (it turns orange again when the retry starts).
+ */
+function SyncPending({ failed }: { failed: boolean }) {
+  const c = failed ? Brand.Delete : Brand.Next
+  const label = failed ? "Changes not synced yet: couldn't reach the server" : 'Changes waiting to sync'
+  return (
+    <div role="status" aria-label={label} title={label}
+      style={{ width: '14px', height: '14px', flex: 'none', marginRight: '2px', boxSizing: 'border-box', borderRadius: '50%',
+        border: `2px solid ${withAlpha(c, 0.3)}`, borderTopColor: c, animation: 'spin 0.9s linear infinite' }} />
   )
 }
 

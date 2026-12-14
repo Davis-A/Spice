@@ -62,6 +62,9 @@ export class SyncManager {
   static readonly PERIOD_MS = 15 * 60_000
   /** How long to wait before reopening a push connection that closed. */
   static readonly RELISTEN_MS = 30_000
+  /** After a failed sync with changes still to send: retry after this, doubling each time up to RETRY_MAX_MS. */
+  static readonly RETRY_MS = 15_000
+  static readonly RETRY_MAX_MS = 5 * 60_000
 
   private readonly _status = new State<SyncStatus>(initialSyncStatus)
   readonly status: Observable<SyncStatus> = this._status
@@ -71,6 +74,13 @@ export class SyncManager {
 
   /** Things to tell the person about after a sync (e.g. a list no longer shared with them). */
   readonly notices = new State<{ message: string } | null>(null)
+
+  /**
+   * Local changes the server hasn't confirmed yet: not sent, or sent and waiting for the reply (entries leave the
+   * change log only once the server has answered). The main screen shows a small indicator while it's true.
+   */
+  readonly pending = new State<boolean>(false)
+  private retryMs = SyncManager.RETRY_MS
 
   private readonly mutex = new Mutex()
   private engine: [SyncConfig, SyncEngine] | null = null
@@ -91,6 +101,7 @@ export class SyncManager {
       if (last !== undefined && c?.url === last?.url && c?.token === last?.token) return
       last = c
       this._status.update((s) => ({ ...s, configured: c != null }))
+      void this.refreshPending()
       clearInterval(this.periodic)
       this.periodic = undefined
       if (c != null) {
@@ -107,7 +118,9 @@ export class SyncManager {
         latest = n
         if (prev !== undefined && n != null && n > (prev ?? 0)) this.request(SyncManager.LOCAL_DELAY_MS)
       }, () => {})
+      void this.refreshPending()
     }))
+    void this.refreshPending()
     if (typeof addEventListener === 'function') {
       const online = () => this.request(0)
       addEventListener('online', online)
@@ -128,6 +141,15 @@ export class SyncManager {
     this.foreground = false
   }
 
+  private async hasPending(): Promise<boolean> {
+    if (this.app.settings.syncConfig.get() == null) return false
+    return (await this.db.changeLog().count().catch(() => 0)) > 0
+  }
+
+  private async refreshPending() {
+    this.pending.set(await this.hasPending())
+  }
+
   /** Sync after `delayMs`; a later request replaces an earlier one that hasn't started yet. */
   request(delayMs = 0): void {
     if (this.stopped) return
@@ -135,15 +157,34 @@ export class SyncManager {
     this.timer = setTimeout(() => void this.syncNow(), delayMs)
   }
 
+  private engineFor(c: SyncConfig): SyncEngine {
+    let eng = this.engine && this.engine[0].url === c.url && this.engine[0].token === c.token ? this.engine[1] : null
+    if (eng == null) {
+      eng = new SyncEngine(this.db, new JmapClient(c.url, c.token), this.hlc)
+      this.engine = [c, eng]
+    }
+    return eng
+  }
+
+  /** Send local changes now, without fetching (see SyncEngine.flush). Failures wait for the next sync. */
+  async flushNow(): Promise<void> {
+    await this.mutex.withLock(async () => {
+      const c = this.app.settings.syncConfig.get()
+      if (c == null) return
+      try {
+        await this.engineFor(c).flush()
+      } catch {
+        // Offline or the like: the changes stay queued for the next sync (and the retry timer, if one's set).
+      }
+    })
+    void this.refreshPending()
+  }
+
   async syncNow(): Promise<boolean> {
     return this.mutex.withLock(async () => {
       const c = this.app.settings.syncConfig.get()
       if (c == null) return false
-      let eng = this.engine && this.engine[0].url === c.url && this.engine[0].token === c.token ? this.engine[1] : null
-      if (eng == null) {
-        eng = new SyncEngine(this.db, new JmapClient(c.url, c.token), this.hlc)
-        this.engine = [c, eng]
-      }
+      const eng = this.engineFor(c)
       this._status.update((s) => ({ ...s, running: true }))
       try {
         const r = await eng.sync()
@@ -159,9 +200,16 @@ export class SyncManager {
         }))
         if (r.pulled > 0) SweepScheduler.reschedule(this.app)
         if (this.foreground && this.push == null) this.listen()
+        this.retryMs = SyncManager.RETRY_MS
         return true
       } catch (e) {
         this._status.update((s) => ({ ...s, running: false, error: errorMessage(e) }))
+        // Changes still waiting (offline, a dropped connection, the server restarting): try again soon, backing
+        // off, rather than leaving them until the next 15-minute sync or the next time the app is opened.
+        if (await this.hasPending()) {
+          this.request(this.retryMs)
+          this.retryMs = Math.min(this.retryMs * 2, SyncManager.RETRY_MAX_MS)
+        }
         return false
       }
     })
@@ -240,6 +288,15 @@ export class SyncManager {
 
   onBackground(): void {
     this.foreground = false
+    // Going to the background (switching apps, locking the phone, closing it) with changes not yet sent: send them
+    // now, without waiting out the undo snackbar. The browser may freeze or close the page any moment, and a
+    // timer wouldn't fire until it's next opened. Start it directly (hidden pages' timers are throttled to once a
+    // second or slower), and only send: a full sync's fetches first take several round trips, which can be too long.
+    void this.hasPending().then((p) => {
+      if (!p || this.stopped) return
+      clearTimeout(this.timer)
+      void this.flushNow()
+    })
     clearTimeout(this.relisten)
     this.push?.cancel()
     this.push = null
