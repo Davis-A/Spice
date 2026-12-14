@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { SpiceApp } from '../../app'
 import { Invite, type JoinResult } from '../../sync/invite'
+import { storageKeep } from '../../data/storageKeep'
 import { Brand } from '../theme'
 import { AlertDialog, ConfirmDialog, OutlinedTextField, TextButton } from '../common/dialogs'
 import { useNow, useObservable } from '../common/hooks'
@@ -13,6 +14,14 @@ export function SyncSection({ app, onScanInvite }: { app: SpiceApp; onScanInvite
   const status = useObservable(app.sync.status)
   const config = useObservable(app.settings.syncConfig)
   const pending = useObservable(app.sync.pendingInvite)
+  const keep = useObservable(storageKeep)
+  // Web only: whether the browser has agreed to keep Spice's data (Android apps' data is always kept).
+  const keepRow = keep === 'unknown' ? null : (
+    <Pref title="Storage on this phone" divider={false} onClick={null}
+      summary={keep === 'kept'
+        ? "Kept: the browser won't clear Spice's data to free up space."
+        : 'The browser may clear Spice\'s data if the phone runs low on space, and signing in again needs a new invite. Adding Spice to your home screen usually lets the browser keep it.'} />
+  )
   const [signInDialog, setSignInDialog] = useState(false)
   const [detailsDialog, setDetailsDialog] = useState(false)
   const [disconnectDialog, setDisconnectDialog] = useState(false)
@@ -32,7 +41,10 @@ export function SyncSection({ app, onScanInvite }: { app: SpiceApp; onScanInvite
     <>
       <Group title="Sync" />
       {c == null ? (
-        <Pref title="Sign in to sync" summary="Off. Your lists stay on this phone." divider={false} onClick={() => setSignInDialog(true)} />
+        <>
+          <Pref title="Sign in to sync" summary="Off. Your lists stay on this phone." divider={keepRow != null} onClick={() => setSignInDialog(true)} />
+          {keepRow}
+        </>
       ) : (
         <>
           <Pref title="Server" summary={[c.url, status.username != null ? `Signed in as ${status.username}` : null].filter((x) => x != null).join('\n')}
@@ -49,7 +61,8 @@ export function SyncSection({ app, onScanInvite }: { app: SpiceApp; onScanInvite
           {status.canInvitePeople && (
             <Pref title="Invite people" summary="A QR code or link that lets people you know join this server." onClick={() => setQr([true, false])} />
           )}
-          <Pref title="Disconnect" summary="Stop syncing. Your own lists stay on this phone." divider={false} onClick={() => setDisconnectDialog(true)} />
+          <Pref title="Disconnect" summary="Stop syncing. Your own lists stay on this phone." divider={keepRow != null} onClick={() => setDisconnectDialog(true)} />
+          {keepRow}
         </>
       )}
 

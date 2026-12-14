@@ -4,9 +4,13 @@ import { createApp } from './app'
 import { App } from './ui/App'
 import { Invite } from './sync/invite'
 import { startUpdates } from './update'
+import { askToKeepStorage } from './data/storageKeep'
 
 async function start() {
   const app = await createApp()
+  // Ask the browser not to clear Spice's data when space runs low; again once signed in (it may say yes by then).
+  void askToKeepStorage()
+  app.settings.syncConfig.subscribe((c) => { if (c != null) void askToKeepStorage() })
   // An invite in the address (?server=…&code=…[&group=1], or a whole spice://join link in ?join=…) is the web's
   // version of tapping an invite link: confirm it in Settings → Sync.
   const q = new URLSearchParams(location.search)
