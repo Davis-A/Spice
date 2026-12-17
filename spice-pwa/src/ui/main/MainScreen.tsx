@@ -85,11 +85,39 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
   const pager = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(tabs.indexOf(BUY))
   const tab = tabs[page] ?? BUY
+  // A tab tap animates like Compose's PagerState.animateScrollToPage (a critically damped spring, stiffness 400:
+  // about a third of a second), not the browser's slower smooth scroll. While it runs, the scroll handler leaves the
+  // selected tab alone, so the header switches at once instead of halfway through.
+  const pagerAnim = useRef<number | null>(null)
+  const stopPagerAnim = () => {
+    if (pagerAnim.current == null) return
+    cancelAnimationFrame(pagerAnim.current)
+    pagerAnim.current = null
+    if (pager.current) pager.current.style.scrollSnapType = ''
+  }
   const scrollToPage = (i: number, smooth: boolean) => {
     const el = pager.current
     if (!el) return
-    el.scrollTo({ left: i * el.clientWidth, behavior: smooth ? 'smooth' : 'instant' })
+    stopPagerAnim()
     setPage(i)
+    const to = i * el.clientWidth
+    const from = el.scrollLeft
+    if (!smooth || Math.abs(to - from) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.scrollLeft = to
+      return
+    }
+    el.style.scrollSnapType = 'none' // snapping would fight the frame-by-frame scroll
+    const start = performance.now()
+    const w = 20 // sqrt(stiffness 400), damping ratio 1
+    const step = (now: number) => {
+      const t = (now - start) / 1000
+      const k = 1 - (1 + w * t) * Math.exp(-w * t)
+      const done = Math.abs(to - from) * (1 - k) < 0.5
+      el.scrollLeft = done ? to : from + (to - from) * k
+      if (done) { pagerAnim.current = null; el.style.scrollSnapType = ''; return }
+      pagerAnim.current = requestAnimationFrame(step)
+    }
+    pagerAnim.current = requestAnimationFrame(step)
   }
   useEffect(() => { scrollToPage(tabs.indexOf(BUY), false) }, [tabs])
 
@@ -238,7 +266,8 @@ export function MainScreen({ vm, scanResult, onScanConsumed, onNavigate, onScan,
           onMoveSelection={() => setShowMove(true)}
           onDeleteSelection={() => setConfirmDelete(true)}
         />
-        <div ref={pager} class="pager" onScroll={(e) => {
+        <div ref={pager} class="pager" onPointerDown={stopPagerAnim} onScroll={(e) => {
+          if (pagerAnim.current != null) return // a tab tap's animation: the tab is already chosen
           const el = e.currentTarget as HTMLDivElement
           const p = Math.round(el.scrollLeft / Math.max(1, el.clientWidth))
           if (p !== page) setPage(p)
