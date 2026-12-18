@@ -188,6 +188,16 @@ export class SettingsStore {
     this.reload()
   }
 
+  /** The starter catalogue version this device last seeded (see Seed.CATALOG_VERSION). Installs from before it are 1. */
+  catalogVersion(): number {
+    const v = this.raw('catalogVersion')
+    return typeof v === 'number' && Number.isInteger(v) ? v : 1
+  }
+
+  setCatalogVersion(v: number) {
+    this.put('catalogVersion', v)
+  }
+
   async setSyncConfig(c: SyncConfig | null): Promise<void> {
     return this.edit(() => {
       this.put('syncUrl', c?.url)

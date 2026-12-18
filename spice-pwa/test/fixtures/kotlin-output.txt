@@ -110,6 +110,7 @@ ITEM 5ad62573-67b7-5bee-9ac7-446b26de8938|Pita bread|25a1de3b-d6c8-53b2-91ad-7fc
 ITEM eae87d0d-07f6-59a2-ab1f-d61e839e71ec|Raisin toast|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
 ITEM f14f17b5-3ed5-5474-8a55-6f64dbb3dd51|Scones|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
 ITEM 38640f95-22fa-5f27-ae43-f05b88d625bd|Sourdough|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
+ITEM 06813108-e953-533f-a7bc-403649eec13b|Souvlaki bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
 ITEM 6a44831b-6d3e-52c0-b7d4-e8955108f3df|Turkish bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
 ITEM 7fa8f6d6-514f-5d60-8293-c82e0dae9129|White bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7
 ITEM 23fe738f-1269-5903-a134-618d61808b90|Wholemeal bread|25a1de3b-d6c8-53b2-91ad-7fcd68e170b7

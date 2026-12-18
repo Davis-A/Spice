@@ -30,7 +30,7 @@ class SpiceApp : Application() {
         repo = Repository(db, hlc)
         sync = SyncManager(this, db, hlc)
         appScope.launch {
-            repo.ensureSeeded()
+            settings.setCatalogVersion(repo.ensureSeeded(settings.catalogVersion()))
             sync.start(appScope)
         }
     }

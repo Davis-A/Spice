@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { SpiceDatabase } from '../src/data/database'
 import { SELF, decodeRefs, listRefOf, type ItemState } from '../src/data/entities'
-import { Hlc, nameKey } from '../src/data/hlc'
+import { Hlc, Ids, nameKey } from '../src/data/hlc'
 import { Repository } from '../src/data/repository'
 import { Seed } from '../src/data/seed'
 import { first, memoryDb } from './helpers'
@@ -37,6 +37,48 @@ describe('Repository', () => {
     await repo.ensureSeeded()
     expect((await first(repo.observeCatalog())).length).toBe(before)
     expect((await first(repo.observeLists())).length).toBe(1)
+  })
+
+  describe('starter items added in a later catalogue version', () => {
+    const souvlaki = Ids.seedId(`catalog:${nameKey('Souvlaki bread')}`)
+    // An install seeded before Souvlaki bread was in the starter catalogue.
+    const oldInstall = () => db.idb.delete('catalog', souvlaki)
+
+    it('a new install has them from the start, uploaded by the first sync rather than logged', async () => {
+      expect((await repo.catalogFor('souvlaki bread'))?.categoryId).toBe(Seed.categoryId('bakery'))
+      expect((await db.changeLog().all()).some((e) => e.rowId === souvlaki)).toBe(false)
+    })
+
+    it('an older install gets them once, through the change log, in their category', async () => {
+      await oldInstall()
+      expect(await repo.ensureSeeded(1)).toBe(Seed.CATALOG_VERSION)
+      const c = await repo.catalogFor('souvlaki bread')
+      expect(c?.id).toBe(souvlaki)
+      expect(c?.categoryId).toBe(Seed.categoryId('bakery'))
+      expect((await db.changeLog().all()).some((e) => e.rowId === souvlaki && e.field === 'name')).toBe(true)
+    })
+
+    it('one you deleted stays deleted', async () => {
+      await repo.removeFromCatalog(souvlaki)
+      await repo.ensureSeeded(1)
+      expect(await repo.catalogFor('souvlaki bread')).toBeNull()
+    })
+
+    it('one you already have under your own id is not duplicated', async () => {
+      await oldInstall()
+      await repo.addItem(list, 'BUY', 'souvlaki bread', true)
+      const mine = (await repo.catalogFor('souvlaki bread'))!.id
+      await repo.ensureSeeded(1)
+      const all = (await first(repo.observeCatalog())).filter((c) => c.catalog.nameKey === nameKey('Souvlaki bread'))
+      expect(all.map((c) => c.catalog.id)).toEqual([mine])
+    })
+
+    it('a deleted starter category falls back to Uncategorised', async () => {
+      await oldInstall()
+      await repo.deleteCategory(Seed.categoryId('bakery'), null)
+      await repo.ensureSeeded(1)
+      expect((await repo.catalogFor('souvlaki bread'))?.categoryId).toBe(Seed.UNCATEGORIZED_ID)
+    })
   })
 
   it('a typed name matching the catalogue uses the canonical name and category', async () => {

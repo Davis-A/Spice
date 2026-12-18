@@ -78,6 +78,7 @@ class SettingsStore(private val context: Context) {
         val seenManualHint = booleanPreferencesKey("seenManualSortHint")
         val syncUrl = stringPreferencesKey("syncUrl")
         val syncToken = stringPreferencesKey("syncToken")
+        val catalogVersion = intPreferencesKey("catalogVersion")
     }
 
     /** The sync server, if one is connected (SYNC.md). The token sits in app-private storage. */
@@ -137,6 +138,10 @@ class SettingsStore(private val context: Context) {
     suspend fun setCurrentList(id: String) = edit { it[K.currentList] = id }
     suspend fun setAutoBundleSize(v: Int) = edit { it[K.autoBundleSize] = v }
     suspend fun setSeenManualSortHint() = edit { it[K.seenManualHint] = true }
+
+    /** The starter catalogue version this device last seeded (see Seed.CATALOG_VERSION). Installs from before it are 1. */
+    suspend fun catalogVersion(): Int = context.dataStore.data.first()[K.catalogVersion] ?: 1
+    suspend fun setCatalogVersion(v: Int) = edit { it[K.catalogVersion] = v }
 
     suspend fun deviceId(): String {
         var id: String? = null

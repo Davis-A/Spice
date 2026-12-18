@@ -25,6 +25,7 @@ class RepositoryTest {
         db = SpiceDatabase.build(InstrumentationRegistry.getInstrumentation().targetContext, name = null)
         repo = Repository(db, Hlc("test") { now }) { now }
         repo.ensureSeeded()
+        Unit
     }
 
     @After fun tearDown() = db.close()
@@ -35,6 +36,51 @@ class RepositoryTest {
         assertEquals(12, repo.observeCategories().first().size)
         assertEquals("Groceries", repo.observeLists().first().single().name)
         assertEquals("Fridge & Freezer", repo.categoryFor("milk").name)
+    }
+
+    // ---- starter items added in a later catalogue version (Seed.added)
+
+    private val souvlaki = Ids.seedId("catalog:${nameKey("Souvlaki bread")}")
+
+    /** An install seeded before Souvlaki bread was in the starter catalogue. */
+    private fun oldInstall() = db.openHelper.writableDatabase.execSQL("DELETE FROM catalog WHERE id = ?", arrayOf(souvlaki))
+
+    private fun logged(id: String, field: String): Boolean =
+        db.query("SELECT COUNT(*) FROM change_log WHERE rowId = ? AND field = ?", arrayOf(id, field)).use { it.moveToFirst(); it.getInt(0) > 0 }
+
+    @Test fun newInstallHasLaterStarterItemsWithoutLoggingThem() = runBlocking {
+        assertEquals(Seed.categoryId("bakery"), repo.catalogFor("souvlaki bread")?.categoryId)
+        assertTrue(!logged(souvlaki, "name"))
+    }
+
+    @Test fun olderInstallGetsLaterStarterItemsOnceThroughTheChangeLog() = runBlocking {
+        oldInstall()
+        assertEquals(Seed.CATALOG_VERSION, repo.ensureSeeded(1))
+        val c = repo.catalogFor("souvlaki bread")
+        assertEquals(souvlaki, c?.id)
+        assertEquals(Seed.categoryId("bakery"), c?.categoryId)
+        assertTrue(logged(souvlaki, "name"))
+    }
+
+    @Test fun deletedStarterItemStaysDeleted() = runBlocking {
+        repo.removeFromCatalog(souvlaki)
+        repo.ensureSeeded(1)
+        assertNull(repo.catalogFor("souvlaki bread"))
+    }
+
+    @Test fun starterItemYouAlreadyHaveIsNotDuplicated() = runBlocking {
+        oldInstall()
+        repo.addItem(list, ItemState.BUY, "souvlaki bread", merge = true)
+        val mine = repo.catalogFor("souvlaki bread")!!.id
+        repo.ensureSeeded(1)
+        assertEquals(listOf(mine), repo.observeCatalog().first().filter { it.catalog.nameKey == "souvlaki bread" }.map { it.catalog.id })
+    }
+
+    @Test fun laterStarterItemInDeletedCategoryIsUncategorised() = runBlocking {
+        oldInstall()
+        repo.deleteCategory(Seed.categoryId("bakery"), null)
+        repo.ensureSeeded(1)
+        assertEquals(Seed.UNCATEGORIZED_ID, repo.catalogFor("souvlaki bread")?.categoryId)
     }
 
     @Test fun typedNameMatchingCatalogueUsesCanonicalNameAndCategory() = runBlocking {

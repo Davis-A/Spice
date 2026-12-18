@@ -36,6 +36,17 @@ object Seed {
 
     fun categoryId(key: String) = Ids.seedId("category:$key")
 
+    /**
+     * The starter catalogue's version. Bump it when adding to [added], so installs seeded with an older catalogue get
+     * the new items once (see Repository.ensureSeeded).
+     */
+    const val CATALOG_VERSION = 2
+
+    /** Starter items added after the first release, by the [CATALOG_VERSION] that added them. Each is also in [catalog]. */
+    val added: Map<Int, List<String>> = mapOf(
+        2 to listOf("Souvlaki bread"),
+    )
+
     // If a name appears twice, the first category wins.
     val catalog: List<Pair<String, String>> = buildList {
         fun add(cat: String, names: String) = names.split(",").forEach { add(cat to it.trim()) }
@@ -49,7 +60,7 @@ object Seed {
             "Snow peas, Spring onions, Strawberries, Swede, Sweet potato, Thyme, Tomatoes, Watermelon, Zucchini")
         add("bakery", "Bagels, Bread, Bread rolls, Brioche, Cake, Croissants, Crumpets, Doughnuts, English muffins, " +
             "Finger buns, Garlic bread, Hot cross buns, Lamingtons, Muffins, Multigrain bread, Pies, Pita bread, " +
-            "Raisin toast, Scones, Sourdough, Turkish bread, White bread, Wholemeal bread, Wraps")
+            "Raisin toast, Scones, Sourdough, Souvlaki bread, Turkish bread, White bread, Wholemeal bread, Wraps")
         add("meat_seafood", "Bacon, Barramundi, Beef mince, Beef roast, Calamari, Chicken breast, Chicken drumsticks, " +
             "Chicken mince, Chicken thighs, Chicken wings, Corned beef, Fish fillets, Ham, Kangaroo, Lamb chops, " +
             "Lamb roast, Mussels, Oysters, Pork belly, Pork chops, Pork mince, Prawns, Rissoles, Roast chicken, " +

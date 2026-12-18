@@ -92,10 +92,15 @@ class Repository(
 
     // ---------------------------------------------------------------- seed
 
-    suspend fun ensureSeeded() = tx {
+    /**
+     * First run: the starter categories, catalogue and list. Later runs: the starter items added since
+     * [catalogVersion], the catalogue version this device last seeded. Returns the version now seeded, to keep.
+     */
+    suspend fun ensureSeeded(catalogVersion: Int = Seed.CATALOG_VERSION): Int = tx {
         val now = clock()
         val h = hlc.now()
-        if (categories.all().isEmpty()) {
+        if (categories.all().isNotEmpty()) addStarterItemsSince(catalogVersion)
+        else {
             val keys = FractionalIndex.sequence(Seed.categories.size)
             categories.insertIgnore(Seed.categories.mapIndexed { i, (key, name, color) ->
                 Category(Seed.categoryId(key), name, nameKey(name), color, keys[i], now, h)
@@ -106,6 +111,26 @@ class Repository(
         }
         if (lists.all().isEmpty()) {
             lists.upsert(ShoppingList(Seed.MAIN_LIST_ID, Seed.MAIN_LIST_NAME, nameKey(Seed.MAIN_LIST_NAME), FractionalIndex.between(null, null), null, now, h))
+        }
+        Seed.CATALOG_VERSION
+    }
+
+    /**
+     * New starter items for an existing catalogue. These go through the change log (unlike the first-run seed, which
+     * the first sync uploads), so they reach the server. An item is skipped if its id is already here, even deleted
+     * (you deleted it, or another device added it first), or if you have your own item with that name.
+     */
+    private suspend fun addStarterItemsSince(version: Int) {
+        for ((v, names) in Seed.added) {
+            if (v <= version) continue
+            for (name in names) {
+                val key = nameKey(name)
+                val id = Ids.seedId("catalog:$key")
+                if (catalog.get(id) != null || catalog.byKey(key) != null) continue
+                val cat = Seed.categoryId(Seed.catalog.first { nameKey(it.second) == key }.first)
+                val categoryId = if (categories.get(cat)?.deleted == false) cat else Seed.UNCATEGORIZED_ID
+                put(CatalogItem(id, name, key, categoryId, createdAt = clock(), updatedAt = ""))
+            }
         }
     }
 

@@ -26,7 +26,7 @@ function add(cat: string, names: string) {
     'Snow peas, Spring onions, Strawberries, Swede, Sweet potato, Thyme, Tomatoes, Watermelon, Zucchini')
   add('bakery', 'Bagels, Bread, Bread rolls, Brioche, Cake, Croissants, Crumpets, Doughnuts, English muffins, ' +
     'Finger buns, Garlic bread, Hot cross buns, Lamingtons, Muffins, Multigrain bread, Pies, Pita bread, ' +
-    'Raisin toast, Scones, Sourdough, Turkish bread, White bread, Wholemeal bread, Wraps')
+    'Raisin toast, Scones, Sourdough, Souvlaki bread, Turkish bread, White bread, Wholemeal bread, Wraps')
   add('meat_seafood', 'Bacon, Barramundi, Beef mince, Beef roast, Calamari, Chicken breast, Chicken drumsticks, ' +
     'Chicken mince, Chicken thighs, Chicken wings, Corned beef, Fish fillets, Ham, Kangaroo, Lamb chops, ' +
     'Lamb roast, Mussels, Oysters, Pork belly, Pork chops, Pork mince, Prawns, Rissoles, Roast chicken, ' +
@@ -72,7 +72,20 @@ const distinctCatalog = catalog.filter(([, name]) => {
   return true
 })
 
+/**
+ * The starter catalogue's version. Bump it when adding to `added`, so installs seeded with an older catalogue get
+ * the new items once (see Repository.ensureSeeded).
+ */
+const CATALOG_VERSION = 2
+
+/** Starter items added after the first release, by the CATALOG_VERSION that added them. Each is also in `catalog`. */
+const added: [number, string[]][] = [
+  [2, ['Souvlaki bread']],
+]
+
 export const Seed = {
+  CATALOG_VERSION,
+  added: added as readonly (readonly [number, readonly string[]])[],
   UNCATEGORIZED_KEY,
   UNCATEGORIZED_ID: categoryId(UNCATEGORIZED_KEY),
   MAIN_LIST_ID: Ids.seedId('list:main'),

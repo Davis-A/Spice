@@ -92,7 +92,7 @@ export async function createApp(options: AppOptions = {}): Promise<SpiceApp> {
   const hlc = new Hlc(deviceId, clock)
   const repo = new Repository(db, hlc, clock)
   const app = new SpiceApp(settings, db, hlc, repo)
-  await repo.ensureSeeded()
+  settings.setCatalogVersion(await repo.ensureSeeded(settings.catalogVersion()))
   if (options.background ?? true) app.start()
   return app
 }

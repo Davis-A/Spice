@@ -138,6 +138,11 @@ unchanged: `created` still returns `{"id": ...}`.
 
 * Starter data (categories, catalogue, "Main List") has deterministic UUIDv5 ids. A second phone's seed
   therefore matches the first phone's instead of duplicating it.
+* Starter items added in a later release (`Seed.added`, by `CATALOG_VERSION`) reach existing installs once:
+  each device remembers the catalogue version it last seeded and adds the newer items through the change log,
+  so they sync like any edit. It skips an item whose id is already there (even deleted, so a deleted one stays
+  gone) or whose name is already in the catalogue under your own id. Two devices adding the same one meet as
+  `alreadyExists`.
 * Creating an id that already exists returns `alreadyExists`. Re-creating a destroyed id returns
   `idDestroyed`, so the delete wins.
 * Ids are unique per account, not per server. Two people's seeded "Main List"s share an id, so **on the phone,

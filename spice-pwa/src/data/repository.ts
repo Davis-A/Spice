@@ -119,11 +119,16 @@ export class Repository {
 
   // ---------------------------------------------------------------- seed
 
-  async ensureSeeded(): Promise<void> {
+  /**
+   * First run: the starter categories, catalogue and list. Later runs: the starter items added since
+   * `catalogVersion`, the catalogue version this device last seeded. Returns the version now seeded, to keep.
+   */
+  async ensureSeeded(catalogVersion: number = Seed.CATALOG_VERSION): Promise<number> {
     await this.tx(async (t) => {
       const now = this.clock()
       const h = this.hlc.now()
-      if ((await t.categories.all()).length === 0) {
+      if ((await t.categories.all()).length > 0) await this.addStarterItemsSince(t, catalogVersion)
+      else {
         const keys = FractionalIndex.sequence(Seed.categories.length)
         await t.categories.insertIgnore(Seed.categories.map(([key, name, color], i): Category => ({
           id: Seed.categoryId(key), name, nameKey: nameKey(name), colorIndex: color, sortKey: keys[i], createdAt: now,
@@ -142,6 +147,29 @@ export class Repository {
         })
       }
     })
+    return Seed.CATALOG_VERSION
+  }
+
+  /**
+   * New starter items for an existing catalogue. These go through the change log (unlike the first-run seed, which
+   * the first sync uploads), so they reach the server. An item is skipped if its id is already here, even deleted
+   * (you deleted it, or another device added it first), or if you have your own item with that name.
+   */
+  private async addStarterItemsSince(t: Daos, version: number) {
+    for (const [v, names] of Seed.added) {
+      if (v <= version) continue
+      for (const name of names) {
+        const key = nameKey(name)
+        const id = Ids.seedId(`catalog:${key}`)
+        if ((await t.catalog.get(id)) || (await t.catalog.byKey(key))) continue
+        const cat = Seed.categoryId(Seed.catalog.find(([, n]) => nameKey(n) === key)![0])
+        const categoryId = (await t.categories.get(cat))?.deleted === false ? cat : Seed.UNCATEGORIZED_ID
+        await this.put(t, 'catalog', {
+          id, name, nameKey: key, categoryId, lastBoughtAt: null, timesUsed: 0, createdAt: this.clock(), updatedAt: '',
+          deleted: false,
+        } satisfies CatalogItem)
+      }
+    }
   }
 
   // ---------------------------------------------------------------- observation
