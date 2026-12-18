@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icons, type IconName } from '../icons'
 import { Brand, FONT, lerp, statusBar, toolbar, useSp, useTheme, withAlpha } from '../theme'
 import { editOrigin } from './editOrigin'
+import { shortenLinks } from './links'
 
 export function Icon({ name, size = 24, color = 'currentColor', flip = false, style }: {
   name: IconName
@@ -363,10 +364,11 @@ export function ItemRowContent({ title, extra, subtitle, color, selected, onClic
   )
 }
 
-/** "<amt> <unit> - <notes>". */
+/** "<amt> <unit> - <notes>", with any web address in the notes shown as just its site. */
 export function itemSubtitle(amountText: string, notes: string): string {
-  if (amountText && notes) return `${amountText} - ${notes}`
-  return amountText || notes
+  const n = shortenLinks(notes)
+  if (amountText && n) return `${amountText} - ${n}`
+  return amountText || n
 }
 
 /** Teal ✓ badge on to-buy rows. */

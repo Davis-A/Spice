@@ -309,11 +309,14 @@ fun ItemRowContent(
     }
 }
 
-/** "<amt> <unit> - <notes>". */
-fun itemSubtitle(amountText: String, notes: String): String = when {
-    amountText.isNotEmpty() && notes.isNotEmpty() -> "$amountText - $notes"
-    amountText.isNotEmpty() -> amountText
-    else -> notes
+/** "<amt> <unit> - <notes>", with any web address in the notes shown as just its site. */
+fun itemSubtitle(amountText: String, notes: String): String {
+    val n = Links.shorten(notes)
+    return when {
+        amountText.isNotEmpty() && n.isNotEmpty() -> "$amountText - $n"
+        amountText.isNotEmpty() -> amountText
+        else -> n
+    }
 }
 
 /** Teal ✓ badge on Buy rows. */
