@@ -15,7 +15,6 @@ import { useObservable } from '../common/hooks'
 import { useBackHandler } from '../common/back'
 import { editOrigin } from '../common/editOrigin'
 import { categoryColor } from '../common/palette'
-import { findLinks } from '../common/links'
 import { FastOutLinearIn, FastOutSlowIn, LinearOutSlowIn, tween } from '../common/anim'
 
 interface EditFields {
@@ -208,11 +207,8 @@ export function ItemEditRoute({ nav, app, isBundleItem, id }: { nav: Navigator; 
           </div>
           <div style={{ height: '18px' }} />
           <SectionLabel text="Notes" color={label} />
-          <div class={readOnly ? undefined : 'rp'} onClick={() => { if (!readOnly) setShowNotes(true) }} style={{ borderRadius: '4px', padding: '8px 0', cursor: 'pointer', whiteSpace: 'pre-wrap' }}>
-            {/* Web addresses in the notes open in the browser; a tap anywhere else edits the notes. */}
-            <span style={f.notes ? text(sp(16), 400, colors.text1) : text(sp(19), 400, colors.text3)}>
-              {f.notes ? <LinkedText text={f.notes} color={label} /> : readOnly ? 'None' : 'Add a note'}
-            </span>
+          <div class={readOnly ? undefined : 'rp'} onClick={() => { if (!readOnly) setShowNotes(true) }} style={{ borderRadius: '4px', padding: '8px 0', cursor: 'pointer', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            <span style={f.notes ? text(sp(16), 400, colors.text1) : text(sp(19), 400, colors.text3)}>{f.notes || (readOnly ? 'None' : 'Add a note')}</span>
           </div>
           <div style={{ height: '18px' }} />
           <SectionLabel text="Barcodes" color={label} />
@@ -391,20 +387,4 @@ function NumberPadDialog({ initial, unitLabel, onDismiss, onOk }: { initial: num
       </div>
     </Layer>
   )
-}
-
-/** `text` with its web addresses as underlined links that open in a new browser tab, without editing the notes. */
-function LinkedText({ text: t, color }: { text: string; color: string }) {
-  const parts: (string | preact.JSX.Element)[] = []
-  let at = 0
-  for (const l of findLinks(t)) {
-    parts.push(t.slice(at, l.start))
-    parts.push(
-      <a key={l.start} href={l.url} target="_blank" rel="noopener noreferrer" style={{ color, textDecoration: 'underline', overflowWrap: 'anywhere' }}
-        onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>{t.slice(l.start, l.end)}</a>,
-    )
-    at = l.end
-  }
-  parts.push(t.slice(at))
-  return <>{parts}</>
 }

@@ -2,9 +2,7 @@ package app.spice.grocery.ui.edit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +34,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.DropdownMenu
@@ -68,25 +65,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.Delete
 import app.spice.grocery.SpiceApp
 import app.spice.grocery.data.Barcode
 import app.spice.grocery.data.Category
@@ -94,18 +86,17 @@ import app.spice.grocery.data.Seed
 import app.spice.grocery.data.Units
 import app.spice.grocery.ui.Routes
 import app.spice.grocery.ui.common.LetterCircle
-import app.spice.grocery.ui.common.Links
 import app.spice.grocery.ui.common.SingleChoiceDialog
 import app.spice.grocery.ui.common.TextInputDialog
 import app.spice.grocery.ui.common.TileShape
 import app.spice.grocery.ui.theme.Brand
 import app.spice.grocery.ui.theme.Spice
 import app.spice.grocery.ui.theme.roboto
-import kotlin.math.hypot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.math.hypot
 
 /** The editable fields shared by list items and bundle items. */
 /**
@@ -216,7 +207,6 @@ fun ItemEditRoute(nav: NavController, app: SpiceApp, isBundleItem: Boolean, id: 
     var showNumpad by remember { mutableStateOf(false) }
     var showUnits by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(false) }
-    val uriHandler = LocalUriHandler.current
     var showCategory by remember { mutableStateOf(false) }
 
     var headerHeightPx by remember { mutableIntStateOf(0) }
@@ -312,9 +302,8 @@ fun ItemEditRoute(nav: NavController, app: SpiceApp, isBundleItem: Boolean, id: 
                     }
                     Spacer(Modifier.height(18.dp))
                     SectionLabel("Notes", label)
-                    // Web addresses in the notes open in the browser; a tap anywhere else edits the notes.
                     Text(
-                        if (f.notes.isEmpty()) AnnotatedString(if (readOnly) "None" else "Add a note") else linkedNotes(f.notes, label, uriHandler),
+                        f.notes.ifEmpty { if (readOnly) "None" else "Add a note" },
                         style = if (f.notes.isEmpty()) roboto(Spice.sp(19f), FontWeight.Normal, c.text3)
                         else roboto(Spice.sp(16f), FontWeight.Normal, c.text1),
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).clickable(enabled = !readOnly) { showNotes = true }.padding(vertical = 8.dp),
@@ -515,16 +504,5 @@ private fun NumberPadDialog(initial: Double?, unitLabel: String, onDismiss: () -
                 }
             }
         }
-    }
-}
-
-/** [notes] with its web addresses as underlined links that open in the browser. */
-private fun linkedNotes(notes: String, color: Color, uriHandler: UriHandler): AnnotatedString = buildAnnotatedString {
-    append(notes)
-    val style = TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline))
-    for (l in Links.find(notes)) {
-        // Not the default handler: with no browser installed it throws, and that shouldn't crash the app.
-        val link = LinkAnnotation.Url(l.url, style) { runCatching { uriHandler.openUri(l.url) } }
-        addLink(link, l.range.first, l.range.last + 1)
     }
 }

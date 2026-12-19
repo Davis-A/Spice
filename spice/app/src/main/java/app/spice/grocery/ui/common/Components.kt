@@ -7,10 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.ripple
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,10 +23,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -47,23 +48,25 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.spice.grocery.ui.theme.Brand
 import app.spice.grocery.ui.theme.Spice
 import app.spice.grocery.ui.theme.roboto
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** The rounded-square tile used for item and category icons. */
 val TileShape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 30)
@@ -316,6 +319,23 @@ fun itemSubtitle(amountText: String, notes: String): String {
         amountText.isNotEmpty() && n.isNotEmpty() -> "$amountText - $n"
         amountText.isNotEmpty() -> amountText
         else -> n
+    }
+}
+
+/**
+ * On a row whose notes have a web address: a link icon that opens the first address in the browser, instead of
+ * opening the item. Sits left of the tick (or padlock): 40dp wide, so the icons are 48dp apart and the boundary
+ * between the two tap areas is nearer the link than the tick.
+ */
+@Composable
+fun LinkBadge(url: String) {
+    val uriHandler = LocalUriHandler.current
+    Box(
+        // Not the row's tap: this opens the address. (runCatching: with no browser installed, openUri throws.)
+        Modifier.width(40.dp).height(66.dp).combinedClickable { runCatching { uriHandler.openUri(url) } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Default.Link, "Open link", tint = Brand.FabAdd, modifier = Modifier.size(22.dp))
     }
 }
 

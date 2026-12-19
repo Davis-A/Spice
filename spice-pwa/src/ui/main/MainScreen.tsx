@@ -1,5 +1,5 @@
 // The main screen (ui/main/MainScreen.kt): list tabs, add box, drawer, selection mode.
-import type { ComponentChildren } from 'preact'
+import type { ComponentChildren, JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { BundleRow, ItemView } from '../../data/repository'
 import type { ItemState } from '../../data/entities'
@@ -10,9 +10,10 @@ import { useObservable } from '../common/hooks'
 import { useBackHandler } from '../common/back'
 import { Brand, selectionBar, statusBar, toolbar, useSp, useTheme, withAlpha } from '../theme'
 import {
-  CheckBadge, EmptyState, Icon, IconButton, ItemRowContent, PadlockBadge, SectionHeader, Snackbar, SwipeRow, itemSubtitle, text,
+  CheckBadge, EmptyState, Icon, IconButton, ItemRowContent, LinkBadge, PadlockBadge, SectionHeader, Snackbar, SwipeRow, itemSubtitle, text,
   useStatusBar, type SwipeAction, type SwipeDir, type SwipeHandle,
 } from '../common/components'
+import { findLinks } from '../common/links'
 import {
   ConfirmDialog, DropdownMenu, DropdownMenuItem, Layer, MultiChoiceDialog, SingleChoiceDialog, SortDialog, TextButton,
   TextInputDialog,
@@ -469,9 +470,9 @@ function TabPage({ tab, items, settings, selection, multiView, reorderable, canW
             onLongClick={canReorder || !writable ? null : () => onLongPress(iv)}
             dragHandle={drag}
             // Read-only: a quiet padlock where the tick would be, whatever the tick setting.
-            trailing={!writable ? <PadlockBadge />
+            trailing={withLink(i.notes, selection.size === 0, !writable ? <PadlockBadge />
               : tab.id === 'BUY' && !settings.hideCheckButton && selection.size === 0
-                ? <CheckBadge onClick={() => handles.current.get(i.id)?.commit('RIGHT')} /> : null} />
+                ? <CheckBadge onClick={() => handles.current.get(i.id)?.commit('RIGHT')} /> : null)} />
         </SwipeRow>
       </div>
     )
@@ -845,4 +846,11 @@ function DrawerRow({ label, icon, color, onClick }: { label: string; icon: IconN
       <span style={text(sp(14), 500, colors.text1)}>{label}</span>
     </div>
   )
+}
+
+/** A web address in the notes: a link button left of the row's end badge (if any), opening the first one. */
+function withLink(notes: string, show: boolean, end: JSX.Element | null): JSX.Element | null {
+  const url = show ? findLinks(notes)[0]?.url : undefined
+  if (!url) return end
+  return <div style={{ display: 'flex', flex: 'none' }}><LinkBadge url={url} />{end ?? <div style={{ width: '16px', flex: 'none' }} />}</div>
 }

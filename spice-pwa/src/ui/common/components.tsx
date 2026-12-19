@@ -371,6 +371,21 @@ export function itemSubtitle(amountText: string, notes: string): string {
   return amountText || n
 }
 
+/**
+ * On a row whose notes have a web address: a link icon that opens the first address in a new tab, instead of opening
+ * the item. Sits left of the tick (or padlock): 40px wide, so the icons are 48px apart and the boundary between the
+ * two tap areas is nearer the link than the tick.
+ */
+export function LinkBadge({ url }: { url: string }) {
+  return (
+    <div role="link" aria-label="Open link" onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); window.open(url, '_blank', 'noopener,noreferrer') }}
+      style={{ width: '40px', height: '66px', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', cursor: 'pointer' }}>
+      <Icon name="Link" size={22} color={Brand.FabAdd} />
+    </div>
+  )
+}
+
 /** Teal ✓ badge on to-buy rows. */
 export function CheckBadge({ onClick }: { onClick: () => void }) {
   return (

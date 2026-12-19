@@ -7,14 +7,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,8 +30,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,12 +44,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
@@ -64,12 +63,10 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -84,6 +81,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,8 +90,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -111,6 +109,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -119,22 +119,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.spice.grocery.R
 import app.spice.grocery.data.ALL_LISTS
-import app.spice.grocery.data.COMBINED_PREFIX
 import app.spice.grocery.data.BundleRow
-import app.spice.grocery.data.ShoppingList
+import app.spice.grocery.data.COMBINED_PREFIX
 import app.spice.grocery.data.ItemState
 import app.spice.grocery.data.ItemView
 import app.spice.grocery.data.Settings
+import app.spice.grocery.data.ShoppingList
 import app.spice.grocery.data.SortMethod
 import app.spice.grocery.data.Units
 import app.spice.grocery.ui.common.CheckBadge
-import app.spice.grocery.ui.common.PadlockBadge
-import app.spice.grocery.ui.common.HoldToDrag
-import app.spice.grocery.ui.common.TileShape
 import app.spice.grocery.ui.common.ConfirmDialog
 import app.spice.grocery.ui.common.EmptyState
+import app.spice.grocery.ui.common.HoldToDrag
 import app.spice.grocery.ui.common.ItemRowContent
+import app.spice.grocery.ui.common.LinkBadge
+import app.spice.grocery.ui.common.Links
 import app.spice.grocery.ui.common.MultiChoiceDialog
+import app.spice.grocery.ui.common.PadlockBadge
 import app.spice.grocery.ui.common.Row as SRow
 import app.spice.grocery.ui.common.SectionHeader
 import app.spice.grocery.ui.common.SingleChoiceDialog
@@ -145,6 +146,7 @@ import app.spice.grocery.ui.common.SwipeAction
 import app.spice.grocery.ui.common.SwipeDir
 import app.spice.grocery.ui.common.SwipeRow
 import app.spice.grocery.ui.common.TextInputDialog
+import app.spice.grocery.ui.common.TileShape
 import app.spice.grocery.ui.common.hideKeyboardAfterClear
 import app.spice.grocery.ui.common.itemSubtitle
 import app.spice.grocery.ui.common.rememberSwipeRowState
@@ -691,12 +693,18 @@ private fun TabPage(
                                         dragMoved = false
                                     },
                                 ) } else null,
-                                trailing = if (!writable) {
-                                    // Read-only: a quiet padlock where the tick would be, whatever the tick setting.
-                                    { PadlockBadge() }
-                                } else if (tab == Tab.BUY && !settings.hideCheckButton && selection.isEmpty()) {
-                                    { CheckBadge { state.commit(SwipeDir.RIGHT) } }
-                                } else null,
+                                trailing = run {
+                                    val end: (@Composable () -> Unit)? = if (!writable) {
+                                        // Read-only: a quiet padlock where the tick would be, whatever the tick setting.
+                                        { PadlockBadge() }
+                                    } else if (tab == Tab.BUY && !settings.hideCheckButton && selection.isEmpty()) {
+                                        { CheckBadge { state.commit(SwipeDir.RIGHT) } }
+                                    } else null
+                                    // A web address in the notes: a link button left of that, opening the first one.
+                                    val link = Links.find(i.notes).firstOrNull()?.url?.takeIf { selection.isEmpty() }
+                                    if (link == null) end
+                                    else ({ Row { LinkBadge(link); if (end != null) end() else Spacer(Modifier.width(16.dp)) } })
+                                },
                             )
                         }
                     }
